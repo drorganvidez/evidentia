@@ -49,21 +49,21 @@
                     <legend class="mb-1.5 text-sm font-semibold">Duración</legend>
                     <div class="grid grid-cols-2 gap-3">
                         <x-ui.field name="hours" label="Horas" type="number" suffix="h" inputmode="decimal"
-                            min="0" max="99" step="0.01" :value="\Time::complex_shape_hours($evidence->hours ?? '')" />
+                            min="0" max="99" step="0.01" :value="$editing ? \Time::complex_shape_hours($evidence->hours ?? '') : null" />
                         <x-ui.field name="minutes" label="Minutos" type="number" suffix="min" inputmode="numeric"
-                            min="0" max="60" :value="\Time::complex_shape_minutes($evidence->hours ?? '')" />
+                            min="0" max="60" :value="$editing ? \Time::complex_shape_minutes($evidence->hours ?? '') : null" />
                     </div>
                 </fieldset>
 
                 <x-ui.field name="committee" label="Comité" type="select" :options="$committeeOptions" :value="$evidence->committee_id ?? null"
                     required />
 
-                <x-ui.picker name="coauthors[]" label="Coautores" :options="$students" :selected="$editing ? $evidence->coauthors : []"
+                <x-ui.picker name="coauthors[]" label="Coautores" :options="$students" :selected="isset($evidence) ? $evidence->coauthors : []"
                     placeholder="Buscar compañeros por nombre o apellidos"
                     hint="Si hiciste el trabajo con otros alumnos, añádelos y se les computarán las mismas horas cuando se acepte" />
 
                 <x-ui.field name="description" label="Descripción" type="textarea" :rows="8" :maxlength="20000"
-                    :value="$editing ? \App\View\PlainText::fromHtml($evidence->description) : null" hint="Al menos 10 caracteres" required />
+                    :value="isset($evidence) ? \App\View\PlainText::fromHtml($evidence->description) : null" hint="Al menos 10 caracteres" required />
 
                 <x-ui.upload name="files[]" :url="route('upload.process')" :revert-url="route('upload.revert')" :remove-url="route('upload.remove', ['file_name' => 'NAME'])" :files="Filepond::getFilesFromTemporaryFolder()->all()"
                     label="Arrastra aquí las pruebas o pulsa para elegirlas" />

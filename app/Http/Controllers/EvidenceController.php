@@ -114,6 +114,23 @@ class EvidenceController extends Controller
             'students' => $this->coauthor_options()]);
     }
 
+    public function duplicate($id)
+    {
+        $evidence = Evidence::with('coauthors')->findOrFail($id);
+
+        if (! session()->hasOldInput()) {
+            Storage::deleteDirectory('tmp/'.Auth::user()->username.'/'.session()->token().'/');
+        }
+
+        return view('evidence.createandedit', [
+            'evidence' => $evidence,
+            'route_draft' => route('evidence.draft'),
+            'route_publish' => route('evidence.publish'),
+            'committees' => Committee::all(),
+            'students' => $this->coauthor_options(),
+        ]);
+    }
+
     public function draft(Request $request)
     {
         return $this->new($request, 'DRAFT');
