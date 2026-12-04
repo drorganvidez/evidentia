@@ -399,6 +399,7 @@ Route::middleware('auth')->group(function () {
 
         Route::middleware(CheckUploadEvidences::class)->group(function () {
             Route::get('evidence/edit/{id}', [EvidenceController::class, 'edit'])->name('evidence.edit')->middleware(EvidenceCanBeEdited::class);
+            Route::get('evidence/duplicate/{id}', [EvidenceController::class, 'duplicate'])->name('evidence.duplicate');
             Route::post('evidence/draft/edit', [EvidenceController::class, 'draft_edit'])->name('evidence.draft.edit')->middleware(EvidenceCanBeEdited::class);
             Route::post('evidence/publish/edit', [EvidenceController::class, 'publish_edit'])->name('evidence.publish.edit')->middleware(EvidenceCanBeEdited::class);
             Route::post('evidence/reedit', [EvidenceController::class, 'reedit'])->name('evidence.reedit');

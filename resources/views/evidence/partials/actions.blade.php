@@ -1,6 +1,7 @@
 {{--
-    What the author does with an evidence while the upload is open: edit a draft, take a rejected one back to draft
-    and delete it with every version and proof, each change behind a confirmation that posts its own form.
+    What the author does with an evidence while the upload is open: edit a draft, take a rejected one back to draft,
+    duplicate it as a new evidence and delete it with every version and proof, each destructive or status change behind
+    a confirmation that posts its own form.
     @include('evidence.partials.actions', ['evidence' => $evidence, 'compact' => true])
     compact draws icon buttons named after the evidence, for the rows of a table.
 --}}
@@ -29,6 +30,9 @@
             </x-slot:footer>
         </x-ui.dialog>
     @endif
+
+    <x-ui.button icon="copy" :icon-only="$compact" :label="$named('Duplicar')" :variant="$compact ? 'ghost' : 'quiet'" :size="$compact ? 'sm' : 'md'"
+        :href="route('evidence.duplicate', ['id' => $evidence->id])">Duplicar</x-ui.button>
 
     <x-ui.dialog :id="'remove-' . $evidence->id" variant="alert" title="Eliminar la evidencia"
         description="Se borrarán también sus ediciones anteriores y sus pruebas." :trigger="$named('Eliminar')"
