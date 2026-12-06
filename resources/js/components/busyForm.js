@@ -44,6 +44,7 @@ export default function busyForm() {
         busy: false,
         timer: null,
         onPageShow: null,
+        onPageHide: null,
         draftKey: null,
         draftTimer: null,
         draftAvailable: false,
@@ -55,6 +56,15 @@ export default function busyForm() {
         init() {
             this.onPageShow = () => this.reset();
             window.addEventListener('pageshow', this.onPageShow);
+            this.onPageHide = () => {
+                clearTimeout(this.draftTimer);
+                this.draftTimer = null;
+
+                if (this.draftKey && this.draftReady) {
+                    this.saveDraft();
+                }
+            };
+            window.addEventListener('pagehide', this.onPageHide);
 
             this.draftKey = this.$root.dataset.localDraftKey ?? null;
 
@@ -205,6 +215,7 @@ export default function busyForm() {
 
                 if (typeof value === 'string') {
                     field.value = value;
+                    field.dispatchEvent(new Event('input', { bubbles: true }));
                 }
             });
 
@@ -295,6 +306,7 @@ export default function busyForm() {
             clearTimeout(this.timer);
             clearTimeout(this.draftTimer);
             window.removeEventListener('pageshow', this.onPageShow);
+            window.removeEventListener('pagehide', this.onPageHide);
 
             if (this.onDraftChange) {
                 this.$root.removeEventListener('input', this.onDraftChange);

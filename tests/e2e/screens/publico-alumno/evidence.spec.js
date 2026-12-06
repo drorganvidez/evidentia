@@ -100,7 +100,8 @@ test.describe('Evidencias de la estudiante', () => {
         });
 
         await page.getByLabel('Título').fill('Memoria de las jornadas');
-        await page.getByLabel('Descripción').fill('Texto largo que se conserva localmente.');
+        const description = 'Texto largo que se conserva localmente.';
+        await page.getByLabel('Descripción').fill(description);
         await expect
             .poll(() => page.evaluate((draftKey) => localStorage.getItem(draftKey), key))
             .not.toBeNull();
@@ -111,8 +112,37 @@ test.describe('Evidencias de la estudiante', () => {
         await page.getByRole('button', { name: 'Recuperar' }).click();
         await expect(page.getByLabel('Título')).toHaveValue('Memoria de las jornadas');
         await expect(page.getByLabel('Descripción')).toHaveValue(
-            'Texto largo que se conserva localmente.',
+            description,
         );
+        await expect(page.locator('#field-description-count')).toHaveText(
+            `${description.length} de 20000 caracteres`,
+        );
+    });
+
+    test('guarda el último cambio al recargar antes del debounce del borrador', async ({ page }) => {
+        await signIn(page, 'estudiante');
+        await page.goto('/evidence/create');
+
+        const form = page.locator('#evidence-form');
+        const key = await form.getAttribute('data-local-draft-key');
+        const description = 'Último cambio antes de recargar inmediatamente.';
+        const posts = [];
+
+        page.on('request', (request) => {
+            if (request.method() === 'POST') {
+                posts.push(request.url());
+            }
+        });
+
+        await page.getByLabel('Descripción').fill(description);
+        await page.reload();
+        await expect(page.getByText('Hay un borrador guardado', { exact: true })).toBeVisible();
+        await page.getByRole('button', { name: 'Recuperar' }).click();
+        await expect(page.getByLabel('Descripción')).toHaveValue(description);
+        await expect(page.locator('#field-description-count')).toHaveText(
+            `${description.length} de 20000 caracteres`,
+        );
+        expect(posts).toEqual([]);
     });
 
     test('descarta el borrador local y aísla la edición de una evidencia', async ({ page }) => {

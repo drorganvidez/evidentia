@@ -340,6 +340,11 @@ class ContentSecurityPolicyTest extends TestCase
                 'isEntry' => true,
                 'css' => ['assets/app-Cy2.css'],
             ],
+            'resources/js/public.js' => [
+                'file' => 'assets/public-Dz3.js',
+                'src' => 'resources/js/public.js',
+                'isEntry' => true,
+            ],
             'resources/css/app.css' => [
                 'file' => 'assets/app-Cy2.css',
                 'src' => 'resources/css/app.css',
