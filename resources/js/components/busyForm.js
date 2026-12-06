@@ -12,6 +12,7 @@
  * A submit control may carry its own data-busy-label. Every access to window and the DOM lives here.
  */
 const DOWNLOAD_RELEASE = 8000;
+const DRAFT_DELAY = 800;
 
 function textNodes(button) {
     return Array.from(button.childNodes).filter(
@@ -43,10 +44,27 @@ export default function busyForm() {
         busy: false,
         timer: null,
         onPageShow: null,
+        draftKey: null,
+        draftTimer: null,
+        draftAvailable: false,
+        draftReady: true,
+        savedDraft: null,
+        draftErrorReported: false,
+        onDraftChange: null,
 
         init() {
             this.onPageShow = () => this.reset();
             window.addEventListener('pageshow', this.onPageShow);
+
+            this.draftKey = this.$root.dataset.localDraftKey ?? null;
+
+            if (this.draftKey) {
+                this.readDraft();
+                this.onDraftChange = () => this.scheduleDraftSave();
+                this.$root.addEventListener('input', this.onDraftChange);
+                this.$root.addEventListener('change', this.onDraftChange);
+                this.$root.addEventListener('local-draft:change', this.onDraftChange);
+            }
         },
 
         submit(event) {
@@ -62,10 +80,31 @@ export default function busyForm() {
             }
 
             const form = event.target;
+
+            if (this.draftAvailable) {
+                event.preventDefault();
+                this.$root.dispatchEvent(
+                    new CustomEvent('ui-notice', {
+                        bubbles: true,
+                        detail: {
+                            tone: 'notice',
+                            text: 'Recupera o descarta el borrador antes de enviar el formulario.',
+                        },
+                    }),
+                );
+
+                return;
+            }
+
             const label = form.dataset.busyLabel ?? 'Guardando';
             const submitter = event.submitter ?? null;
             const controls = submitControls(form);
             const relabels = (control) => submitter === null || control === submitter;
+
+            if (this.draftKey && this.draftReady) {
+                clearTimeout(this.draftTimer);
+                this.saveDraft();
+            }
 
             this.busy = true;
 
@@ -130,9 +169,138 @@ export default function busyForm() {
             originals.clear();
         },
 
+        readDraft() {
+            try {
+                const raw = localStorage.getItem(this.draftKey);
+
+                if (!raw) {
+                    return;
+                }
+
+                const draft = JSON.parse(raw);
+                if (
+                    !draft ||
+                    typeof draft !== 'object' ||
+                    !draft.fields ||
+                    typeof draft.fields !== 'object'
+                ) {
+                    throw new Error('El borrador no tiene un formato válido.');
+                }
+
+                this.savedDraft = draft;
+                this.draftAvailable = true;
+                this.draftReady = false;
+            } catch {
+                this.reportDraftError('No se pudo leer el borrador guardado en este navegador.');
+            }
+        },
+
+        recoverDraft() {
+            if (!this.savedDraft) {
+                return;
+            }
+
+            this.$root.querySelectorAll('input[type="text"][name], textarea[name]').forEach((field) => {
+                const value = this.savedDraft.fields[field.name];
+
+                if (typeof value === 'string') {
+                    field.value = value;
+                }
+            });
+
+            if (Array.isArray(this.savedDraft.points)) {
+                this.$root.dispatchEvent(
+                    new CustomEvent('local-draft:restore', {
+                        detail: { points: this.savedDraft.points },
+                    }),
+                );
+            }
+
+            this.draftAvailable = false;
+            this.draftReady = true;
+            this.savedDraft = null;
+        },
+
+        discardDraft() {
+            try {
+                localStorage.removeItem(this.draftKey);
+                this.savedDraft = null;
+                this.draftAvailable = false;
+                this.draftReady = true;
+            } catch {
+                this.reportDraftError('No se pudo descartar el borrador de este navegador.');
+            }
+        },
+
+        scheduleDraftSave() {
+            if (!this.draftKey || !this.draftReady) {
+                return;
+            }
+
+            clearTimeout(this.draftTimer);
+            this.draftTimer = setTimeout(() => this.saveDraft(), DRAFT_DELAY);
+        },
+
+        saveDraft() {
+            const fields = Object.fromEntries(
+                Array.from(this.$root.querySelectorAll('input[type="text"][name], textarea[name]'))
+                    .map((field) => [field.name, field.value]),
+            );
+            const pointsField = this.$root.querySelector('input[name="points_json"]');
+            let points = null;
+
+            if (pointsField) {
+                try {
+                    points = JSON.parse(pointsField.value);
+                } catch {
+                    this.reportDraftError('No se pudo guardar el contenido del editor de actas.');
+
+                    return;
+                }
+            }
+
+            const hasText = Object.values(fields).some((value) => value.trim() !== '');
+            if (!hasText && (!Array.isArray(points) || points.length === 0)) {
+                try {
+                    localStorage.removeItem(this.draftKey);
+                } catch {
+                    this.reportDraftError('No se pudo actualizar el borrador de este navegador.');
+                }
+
+                return;
+            }
+
+            try {
+                localStorage.setItem(this.draftKey, JSON.stringify({ fields, points }));
+            } catch {
+                this.reportDraftError('No se pudo guardar el borrador en este navegador.');
+            }
+        },
+
+        reportDraftError(text) {
+            if (this.draftErrorReported) {
+                return;
+            }
+
+            this.draftErrorReported = true;
+            this.$root.dispatchEvent(
+                new CustomEvent('ui-notice', {
+                    bubbles: true,
+                    detail: { tone: 'rejected', text },
+                }),
+            );
+        },
+
         destroy() {
             clearTimeout(this.timer);
+            clearTimeout(this.draftTimer);
             window.removeEventListener('pageshow', this.onPageShow);
+
+            if (this.onDraftChange) {
+                this.$root.removeEventListener('input', this.onDraftChange);
+                this.$root.removeEventListener('change', this.onDraftChange);
+                this.$root.removeEventListener('local-draft:change', this.onDraftChange);
+            }
         },
     };
 }

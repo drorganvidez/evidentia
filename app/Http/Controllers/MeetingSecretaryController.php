@@ -17,6 +17,7 @@ use App\Models\Point;
 use App\Models\SignatureSheet;
 use App\Rules\CheckHoursAndMinutes;
 use App\Support\Changes;
+use App\Support\FormDraftKey;
 use App\Support\MeetingPdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -641,7 +642,8 @@ class MeetingSecretaryController extends Controller
         // Genera PDF del acta
         MeetingPdf::storeMinutes($meeting_minutes);
 
-        return redirect()->route('secretary.meeting.manage.minutes.list')->with('success', 'Acta de reunión creada con éxito.');
+        return redirect()->route('secretary.meeting.manage.minutes.list')->with('success', 'Acta de reunión creada con éxito.')
+            ->with('local_draft_clear', FormDraftKey::minutes((int) Auth::id()));
 
     }
 
@@ -806,7 +808,8 @@ class MeetingSecretaryController extends Controller
         $meeting_minutes->refresh();
         MeetingPdf::storeMinutes($meeting_minutes);
 
-        return redirect()->route('secretary.meeting.manage.minutes.list')->with('success', 'Acta de reunión editada con éxito.');
+        return redirect()->route('secretary.meeting.manage.minutes.list')->with('success', 'Acta de reunión editada con éxito.')
+            ->with('local_draft_clear', FormDraftKey::minutes((int) Auth::id(), (int) $meeting_minutes->id));
     }
 
     public function minutes_remove(Request $request)

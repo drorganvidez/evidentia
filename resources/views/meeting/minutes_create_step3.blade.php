@@ -14,7 +14,8 @@
 
     @include('meeting.partials.minutes-steps', ['step' => 3])
 
-    <x-ui.form :action="route('secretary.meeting.manage.minutes.create.step3_p')" id="minutes-form" :fields="[
+    <x-ui.form :action="route('secretary.meeting.manage.minutes.create.step3_p')" id="minutes-form"
+        :local-draft-key="\App\Support\FormDraftKey::minutes((int) Auth::id())" :fields="[
         'title' => 'Título',
         'date' => 'Fecha',
         'time' => 'Hora',

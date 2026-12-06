@@ -32,6 +32,7 @@
     };
 @endphp
 <div x-data="notices" data-messages="{{ json_encode($messages, JSON_THROW_ON_ERROR) }}"
+    data-local-draft-clear="{{ session('local_draft_clear', '') }}"
     x-on:ui-notice.window="receive" {{ $attributes->class(['contents']) }}>
     <div role="status" class="sr-only" x-text="statusText"></div>
     <div role="alert" class="sr-only" x-text="alertText"></div>
