@@ -60,6 +60,106 @@ test.describe('Actas', () => {
         await auditThemes(page, ui);
     });
 
+    test('recupera el texto y los puntos del borrador de un acta nueva', async ({ page }) => {
+        await page.goto('/secretary/meeting/manage/minutes/create/step1');
+        await page.getByRole('button', { name: 'Siguiente' }).click();
+        await page.getByRole('button', { name: 'Siguiente' }).click();
+
+        const form = page.locator('#minutes-form');
+        const key = await form.getAttribute('data-local-draft-key');
+
+        await page.getByLabel('Título', { exact: true }).first().fill('Acta local recuperable');
+        await page.getByLabel('Lugar').fill('Sala de trabajo');
+        await alpineReady(page);
+        await page.getByRole('button', { name: 'Añadir punto' }).click();
+        const point = page.locator('[data-point]').last();
+        await point.locator('[data-field="title"]').fill('Punto guardado localmente');
+        await point.locator('[data-field="description"]').fill('Descripción del punto guardada.');
+        await point.getByRole('button', { name: 'Añadir acuerdo' }).click();
+        await point.locator('[data-field="agreement"]').fill('Acuerdo conservado tras recargar.');
+
+        await expect
+            .poll(async () =>
+                page.evaluate((draftKey) => {
+                    const saved = localStorage.getItem(draftKey);
+
+                    return saved ? JSON.parse(saved).points?.at(-1)?.agreements?.[0]?.description : null;
+                }, key),
+            )
+            .toBe('Acuerdo conservado tras recargar.');
+
+        await page.reload();
+        await expect(page.getByText('Hay un borrador guardado', { exact: true })).toBeVisible();
+        await page.getByRole('button', { name: 'Recuperar' }).click();
+        await expect(page.getByLabel('Título', { exact: true }).first()).toHaveValue(
+            'Acta local recuperable',
+        );
+        await expect(page.locator('[data-field="title"]').last()).toHaveValue(
+            'Punto guardado localmente',
+        );
+        await expect(page.locator('[data-field="description"]').last()).toHaveValue(
+            'Descripción del punto guardada.',
+        );
+        await expect(page.locator('[data-field="agreement"]').last()).toHaveValue(
+            'Acuerdo conservado tras recargar.',
+        );
+    });
+
+    test('aísla los borradores del acta nueva y de un acta existente', async ({ page }) => {
+        await page.goto('/secretary/meeting/manage/minutes/create/step1');
+        await page.getByRole('button', { name: 'Siguiente' }).click();
+        await page.getByRole('button', { name: 'Siguiente' }).click();
+
+        const newKey = await page.locator('#minutes-form').getAttribute('data-local-draft-key');
+
+        await page.getByLabel('Título', { exact: true }).first().fill('Acta nueva aislada');
+        await expect
+            .poll(() => page.evaluate((draftKey) => localStorage.getItem(draftKey), newKey))
+            .not.toBeNull();
+
+        await page.goto('/secretary/meeting/manage/minutes/list');
+        await page.getByRole('link', { name: 'Reunión de logística', exact: true }).click();
+        const editForm = page.locator('#minutes-form');
+        const editKey = await editForm.getAttribute('data-local-draft-key');
+
+        expect(editKey).not.toBe(newKey);
+        await expect(page.getByText('Hay un borrador guardado', { exact: true })).toBeHidden();
+        await page.locator('[data-field="agreement"]').first().fill('Borrador de edición aislado.');
+        await expect
+            .poll(() => page.evaluate((draftKey) => localStorage.getItem(draftKey), editKey))
+            .not.toBeNull();
+        await expect
+            .poll(() => page.evaluate((draftKey) => localStorage.getItem(draftKey), newKey))
+            .not.toBeNull();
+
+        await page.reload();
+        await page.getByRole('button', { name: 'Recuperar' }).click();
+        await expect(page.locator('[data-field="agreement"]').first()).toHaveValue(
+            'Borrador de edición aislado.',
+        );
+        await page
+            .locator('[data-field="agreement"]')
+            .first()
+            .fill('Borrador actualizado para descartar.');
+        await expect
+            .poll(async () =>
+                page.evaluate((draftKey) => {
+                    const saved = localStorage.getItem(draftKey);
+
+                    return saved ? JSON.parse(saved).points?.[0]?.agreements?.[0]?.description : null;
+                }, editKey),
+            )
+            .toBe('Borrador actualizado para descartar.');
+        await page.reload();
+        await page.getByRole('button', { name: 'Descartar' }).click();
+        await expect
+            .poll(() => page.evaluate((draftKey) => localStorage.getItem(draftKey), editKey))
+            .toBeNull();
+        await expect
+            .poll(() => page.evaluate((draftKey) => localStorage.getItem(draftKey), newKey))
+            .not.toBeNull();
+    });
+
     test.describe('flujo completo', () => {
         mutatesData(test);
 
@@ -79,6 +179,9 @@ test.describe('Actas', () => {
             await page.getByLabel('Horas').fill('1');
             await page.getByLabel('Minutos').fill('30');
 
+            const createDraftKey = await page
+                .locator('#minutes-form')
+                .getAttribute('data-local-draft-key');
             await pickerReady(page);
             await loadFirstPreset(page);
             await expect(
@@ -95,6 +198,9 @@ test.describe('Actas', () => {
             await page.getByRole('button', { name: 'Crear acta' }).click();
 
             await expectNotice(page, 'Acta de reunión creada con éxito.');
+            await expect
+                .poll(() => page.evaluate((key) => localStorage.getItem(key), createDraftKey))
+                .toBeNull();
             const row = page.getByRole('row').filter({ hasText: title });
             await expect(row).toContainText('1,50 h');
 
@@ -108,10 +214,20 @@ test.describe('Actas', () => {
 
             await row.getByRole('link', { name: title, exact: true }).click();
             await expect(page.locator('[data-field="agreement"]')).toHaveValue('Enviar la memoria');
+            const editDraftKey = await page
+                .locator('#minutes-form')
+                .getAttribute('data-local-draft-key');
             await page.getByLabel('Horas').fill('2');
             await page.getByLabel('Minutos').fill('0');
+            await page.getByLabel('Lugar').fill('Sala actualizada');
+            await expect
+                .poll(() => page.evaluate((key) => localStorage.getItem(key), editDraftKey))
+                .not.toBeNull();
             await page.getByRole('button', { name: 'Guardar acta' }).click();
             await expectNotice(page, 'Acta de reunión editada con éxito.');
+            await expect
+                .poll(() => page.evaluate((key) => localStorage.getItem(key), editDraftKey))
+                .toBeNull();
             await expect(page.getByRole('row').filter({ hasText: title })).toContainText('2,00 h');
 
             await page.getByRole('link', { name: title, exact: true }).click();

@@ -21,7 +21,8 @@
 
     @include('meeting.partials.tabs')
 
-    <x-ui.form :action="route('secretary.meeting.manage.minutes.save')" id="minutes-form" :fields="[
+    <x-ui.form :action="route('secretary.meeting.manage.minutes.save')" id="minutes-form"
+        :local-draft-key="\App\Support\FormDraftKey::minutes((int) Auth::id(), (int) $meeting_minutes->id)" :fields="[
         'title' => 'Título',
         'date' => 'Fecha',
         'time' => 'Hora',

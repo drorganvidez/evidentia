@@ -26,6 +26,7 @@
     'id' => null,
     'focusSummary' => true,
     'bag' => 'default',
+    'localDraftKey' => null,
 ])
 @php
     throw_if(blank($action), InvalidArgumentException::class, 'The form component needs an action.');
@@ -74,6 +75,7 @@
     @if ($files) enctype="multipart/form-data" @endif
     @if ($novalidate) novalidate @endif
     @if ($id !== null) id="{{ $id }}" @endif x-data="busyForm"
+    @if ($localDraftKey !== null) data-local-draft-key="{{ $localDraftKey }}" @endif
     data-busy-label="{{ $busyLabel }}" @if ($download) data-download @endif x-on:submit="submit"
     x-bind:aria-busy="busy ? 'true' : 'false'" {{ $attributes->class(['grid grid-cols-[minmax(0,1fr)] gap-6']) }}>
     @if ($formMethod !== 'get')
@@ -98,7 +100,16 @@
             </ul>
         </div>
     @endif
-    <div class="grid grid-cols-[minmax(0,1fr)] gap-5">{{ $slot }}</div>
+    @if ($localDraftKey !== null)
+        <x-ui.alert tone="notice" compact title="Hay un borrador guardado" x-show="draftAvailable" x-cloak>
+            <p>¿Quieres recuperar lo que escribiste o descartar el borrador?</p>
+            <x-slot:actions>
+                <x-ui.button type="button" variant="primary" x-on:click="recoverDraft">Recuperar</x-ui.button>
+                <x-ui.button type="button" variant="ghost" x-on:click="discardDraft">Descartar</x-ui.button>
+            </x-slot:actions>
+        </x-ui.alert>
+    @endif
+    <div x-bind:inert="draftAvailable" class="grid grid-cols-[minmax(0,1fr)] gap-5">{{ $slot }}</div>
     @isset($actions)
         <div
             {{ $actions->attributes->class(['flex flex-col gap-3 border-t border-rule pt-5 *:justify-center md:flex-row-reverse md:items-center']) }}>

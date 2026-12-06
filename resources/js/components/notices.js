@@ -25,6 +25,18 @@ export default function notices() {
             root = this.$root;
             root.addEventListener('focusin', remember);
 
+            const draftKey = root.dataset.localDraftClear;
+            if (draftKey) {
+                try {
+                    localStorage.removeItem(draftKey);
+                } catch {
+                    this.add({
+                        tone: 'rejected',
+                        text: 'No se pudo borrar el borrador guardado en este navegador.',
+                    });
+                }
+            }
+
             let messages;
 
             try {

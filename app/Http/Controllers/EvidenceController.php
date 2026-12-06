@@ -19,6 +19,7 @@ use App\Rules\MaxCharacters;
 use App\Rules\MinCharacters;
 use App\Support\Changes;
 use App\Support\EvidenceArchive;
+use App\Support\FormDraftKey;
 use App\Support\ListPage;
 use App\Support\ListSort;
 use Illuminate\Http\Request;
@@ -156,7 +157,8 @@ class EvidenceController extends Controller
         // ya no necesitamos la carpeta temporal, la eliminamos
         Storage::deleteDirectory($this->temporary_folder($request));
 
-        return redirect()->route('evidence.list')->with('success', 'Evidencia creada con éxito.');
+        return redirect()->route('evidence.list')->with('success', 'Evidencia creada con éxito.')
+            ->with('local_draft_clear', FormDraftKey::evidence((int) Auth::id()));
 
     }
 
@@ -418,9 +420,11 @@ class EvidenceController extends Controller
         Storage::deleteDirectory($this->temporary_folder($request));
 
         if ($status == 'DRAFT') {
-            return redirect()->route('evidence.list')->with('success', 'Evidencia editada con éxito.');
+            return redirect()->route('evidence.list')->with('success', 'Evidencia editada con éxito.')
+                ->with('local_draft_clear', FormDraftKey::evidence((int) Auth::id(), (int) $evidence_previous->id));
         } else {
-            return redirect()->route('evidence.list')->with('success', 'Evidencia publicada con éxito.');
+            return redirect()->route('evidence.list')->with('success', 'Evidencia publicada con éxito.')
+                ->with('local_draft_clear', FormDraftKey::evidence((int) Auth::id(), (int) $evidence_previous->id));
         }
 
     }
