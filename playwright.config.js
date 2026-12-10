@@ -10,7 +10,7 @@ export default defineConfig({
     // One PHP server and a heavy catalogue page: with several workers a navigation can wait behind
     // the axe audit of another browser and time out. PW_WORKERS raises it on a roomy machine.
     workers: process.env.CI ? 1 : Number(process.env.PW_WORKERS ?? 1),
-    reporter: process.env.CI ? [['html', { open: 'never' }], ['github']] : 'list',
+    reporter: process.env.CI ? [['blob'], ['github']] : 'list',
     use: {
         baseURL,
         trace: 'on-first-retry',

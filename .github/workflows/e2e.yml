@@ -21,9 +21,14 @@ concurrency:
 
 jobs:
   playwright:
-    name: Playwright
+    name: Playwright (${{ matrix.project }} ${{ matrix.shard }}/4)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium, mobile]
+        shard: [1, 2, 3, 4]
 
     steps:
       - uses: actions/checkout@v7
@@ -62,26 +67,51 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
-      # playwright.config.js starts `php artisan serve` through its webServer option. The desktop specs write
-      # (they accept, reject and create), so the phone specs start again from a fresh seed.
-      - name: Run Playwright tests on the desktop
-        run: npx playwright test --project=chromium
-        env:
-          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/desktop
+      # playwright.config.js starts `php artisan serve` through its webServer option.
+      - name: Run Playwright tests
+        run: npx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}/4
 
-      - name: Reseed for the phone
+      - name: Upload blob report
+        uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
-        run: php artisan migrate:fresh --force --seed --seeder=E2eSeeder
+        with:
+          name: blob-report-${{ matrix.project }}-${{ matrix.shard }}
+          path: blob-report/
+          retention-days: 1
 
-      - name: Run Playwright tests on the phone
-        if: ${{ !cancelled() }}
-        run: npx playwright test --project=mobile
-        env:
-          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/mobile
+  merge-reports:
+    name: Merge reports
+    if: ${{ !cancelled() }}
+    needs: playwright
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install npm dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Download blob reports
+        uses: actions/download-artifact@v7
+        with:
+          pattern: blob-report-*
+          path: blob-reports
+
+      - name: Merge reports
+        run: |
+          mkdir all-blob-reports
+          for dir in blob-reports/*; do mv "$dir"/*.zip "all-blob-reports/$(basename "$dir").zip"; done
+          npx playwright merge-reports --reporter html ./all-blob-reports
 
       - name: Upload Playwright report
         uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
         with:
           name: playwright-report
           path: playwright-report/
