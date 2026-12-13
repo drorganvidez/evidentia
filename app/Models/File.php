@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ProofKind;
 use Illuminate\Database\Eloquent\Model;
 
 class File extends Model
@@ -26,6 +27,12 @@ class File extends Model
         'webp' => 'image/webp',
         'avif' => 'image/avif',
     ];
+
+    /** Kind of the file by its extension (image, document, spreadsheet...). */
+    public function kind(): ProofKind
+    {
+        return ProofKind::fromExtension($this->type);
+    }
 
     /** Mime type the browser previews the file with, or null when it can only be downloaded. */
     public function previewMime(): ?string
