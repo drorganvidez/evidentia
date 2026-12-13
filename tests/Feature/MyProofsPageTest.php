@@ -62,6 +62,23 @@ class MyProofsPageTest extends TestCase
             ->assertDontSee('Ajena');
     }
 
+    public function test_the_type_column_orders_by_kind_not_by_extension(): void
+    {
+        $evidence = $this->evidence($this->student, 'Mesa');
+        $this->proof($evidence, 'acta', 'pdf', 10);
+        $this->proof($evidence, 'turnos', 'csv', 10);
+        $this->proof($evidence, 'foto', 'png', 10);
+        $this->proof($evidence, 'sin-tipo', 'xyz', 10);
+        $this->proof($evidence, 'grafico', 'gif', 10);
+
+        $this->actingAs($this->student)->get(route('proof.list', ['sort' => 'kind', 'dir' => 'asc']))
+            ->assertOk()
+            ->assertSeeInOrder(['grafico.gif', 'foto.png', 'acta.pdf', 'turnos.csv', 'sin-tipo.xyz']);
+        $this->get(route('proof.list', ['sort' => 'kind', 'dir' => 'desc']))
+            ->assertOk()
+            ->assertSeeInOrder(['sin-tipo.xyz', 'turnos.csv', 'acta.pdf', 'foto.png', 'grafico.gif']);
+    }
+
     public function test_it_filters_by_kind_and_keeps_the_total_space(): void
     {
         $evidence = $this->evidence($this->student, 'Charla');

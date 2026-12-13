@@ -9,6 +9,7 @@ use App\Models\Proof;
 use App\Support\ListPage;
 use App\Support\ListSort;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -33,7 +34,8 @@ class MyProofsController extends Controller
         $user = Auth::user();
         $sort = ListSort::from($request, [
             'name' => 'file.name',
-            'kind' => 'file.type',
+            // by kind (images, documents...), then by extension inside a kind
+            'kind' => [fn (Builder $query, string $dir) => $query->orderByKind($dir), 'file.type'],
             'size' => ListSort::desc('file.size'),
             'evidence' => 'evidence.title',
             'created' => ListSort::desc('created_at'),

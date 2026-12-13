@@ -60,6 +60,29 @@ class Proof extends Model
         });
     }
 
+    /** Orders the proofs by the kind of their file, in the order of ProofKind (images first, Other last). */
+    public function scopeOrderByKind(Builder $query, string $dir = 'asc'): Builder
+    {
+        $grammar = $query->getQuery()->getGrammar();
+        $type = $grammar->wrap('files.type');
+        $cases = [];
+        $bindings = [];
+        foreach (ProofKind::cases() as $position => $kind) {
+            if ($kind->extensions() !== []) {
+                $cases[] = "when lower({$type}) in (".implode(', ', array_fill(0, count($kind->extensions()), '?')).") then {$position}";
+                array_push($bindings, ...$kind->extensions());
+            }
+        }
+        $other = count(ProofKind::cases()) - 1;
+        $dir = strtolower($dir) === 'desc' ? 'desc' : 'asc';
+
+        return $query->orderByRaw(
+            '(select case '.implode(' ', $cases)." else {$other} end from ".$grammar->wrap('files')
+                .' where '.$grammar->wrap('files.id').' = '.$grammar->wrap($query->qualifyColumn('file_id')).") {$dir}",
+            $bindings,
+        );
+    }
+
     /** Bytes the proofs of the query take, each file counted once even if two proofs share it. */
     public static function space(Builder $proofs): int
     {
