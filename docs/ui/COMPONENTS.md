@@ -62,7 +62,7 @@ Con la demo levantada (ver `README.md`), abre `http://localhost:8000/_ui`. La ta
 | `x-ui.attendee-status` | `ui/attendee-status.blade.php` | — | Asistencia de Eventbrite como etiqueta desde el literal almacenado. |
 | `x-ui.event-status` | `ui/event-status.blade.php` | — | Estado de un evento de Eventbrite como etiqueta. |
 | `x-ui.committee-chip` | `ui/committee-chip.blade.php` | — | Chip de comité con punto de tono por `id` o su icono Lucide validado; nunca imprime el HTML heredado. |
-| `x-ui.file-list` | `ui/file-list.blade.php` | — | Archivos adjuntos con icono por tipo, tamaño legible y descarga; estado vacío sin archivos. |
+| `x-ui.file-list`, `x-ui.file-list.item` | `ui/file-list/` | — | Archivos adjuntos con icono por tipo, tamaño legible, vista previa y descarga; con `grouped`, a partir de cinco archivos de varios tipos los agrupa por tipo (`App\Enums\ProofKind`) bajo un `h3` con su número; estado vacío sin archivos. |
 | `x-ui.notification-list` | `ui/notification-list.blade.php` | — | Avisos de la persona con los no leídos destacados; un no leído se nombra con un único texto oculto («Evidencia rechazada, sin leer»). |
 | `x-ui.message` | `ui/message.blade.php` | — | Un mensaje de un hilo con autor, rol, hora, estado y cuerpo. |
 | `x-ui.form` | `ui/form.blade.php` | `busyForm` | Formulario con CSRF, método suplantado, estado ocupado contra el doble envío y resumen de errores enlazado que toma el foco; `bag` elige la bolsa de errores. |
