@@ -57,7 +57,7 @@ class NavigationTest extends TestCase
 
         $this->assertSame([
             '' => ['Inicio', 'Mi perfil', 'Mis mensajes', 'Mi actividad', 'Buscar acuerdos'],
-            'Mis cosas' => ['Nueva evidencia', 'Mis evidencias', 'Mis reuniones', 'Mis asistencias'],
+            'Mis cosas' => ['Nueva evidencia', 'Mis evidencias', 'Mis pruebas', 'Mis reuniones', 'Mis asistencias'],
         ], $this->labels($menu['nav']));
         $this->assertTrue($menu['nav'][1]['items'][1]['current'], 'Mis evidencias is current on its detail');
         $this->assertSame(['Inicio', 'Evidencias', 'Reuniones', 'Asistencias', 'Perfil'], array_column($menu['mobileNav'], 'label'));
