@@ -20,21 +20,7 @@
 ])
 @php
     $files = collect($files)->map(fn($file) => $file instanceof Arrayable ? $file->toArray() : $file)->values()->all();
-    $human = function (int|float|string|null $bytes): ?string {
-        if ($bytes === null || $bytes === '') {
-            return null;
-        }
-        $units = ['B', 'KB', 'MB', 'GB', 'TB'];
-        $value = max(0.0, (float) $bytes);
-        $unit = 0;
-        while ($value >= 1024 && $unit < count($units) - 1) {
-            $value /= 1024;
-            $unit++;
-        }
-        $decimals = $unit > 0 && $value < 10 && round($value, 1) !== round($value) ? 1 : 0;
-
-        return number_format($value, $decimals, ',', '.') . ' ' . $units[$unit];
-    };
+    $human = \App\Models\File::humanSize(...);
     $iconFor = function (string $name, ?string $type): string {
         $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
         $type = strtolower((string) $type);

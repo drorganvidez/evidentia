@@ -23,6 +23,7 @@ use App\Http\Controllers\IntegrityController;
 use App\Http\Controllers\ManagementController;
 use App\Http\Controllers\MeetingController;
 use App\Http\Controllers\MeetingSecretaryController;
+use App\Http\Controllers\MyProofsController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PresidencyReviewController;
 use App\Http\Controllers\ProfileController;
@@ -384,6 +385,7 @@ Route::middleware('auth')->group(function () {
     // EVIDENCES
     Route::get('evidence/list', [EvidenceController::class, 'list'])->name('evidence.list');
     Route::get('evidence/archive', [EvidenceController::class, 'archive'])->name('evidence.archive');
+    Route::get('proof/list', [MyProofsController::class, 'index'])->name('proof.list');
 
     Route::middleware([CheckUploadEvidences::class])->group(function () {
         Route::get('evidence/create', [EvidenceController::class, 'create'])->name('evidence.create');

@@ -47,6 +47,56 @@ enum ProofKind: string
         return array_merge(...array_values(self::EXTENSIONS));
     }
 
+    /** Value of the tipo filter in the URL of Mis pruebas. */
+    public function slug(): string
+    {
+        return match ($this) {
+            self::Image => 'imagenes',
+            self::Document => 'documentos',
+            self::Spreadsheet => 'hojas',
+            self::Presentation => 'presentaciones',
+            self::Archive => 'comprimidos',
+            self::Other => 'otros',
+        };
+    }
+
+    public static function fromSlug(?string $slug): ?self
+    {
+        foreach (self::cases() as $kind) {
+            if ($kind->slug() === $slug) {
+                return $kind;
+            }
+        }
+
+        return null;
+    }
+
+    /** Plural label, for the tabs and the groups of proofs. */
+    public function plural(): string
+    {
+        return match ($this) {
+            self::Image => 'Imágenes',
+            self::Document => 'Documentos',
+            self::Spreadsheet => 'Hojas de cálculo',
+            self::Presentation => 'Presentaciones',
+            self::Archive => 'Comprimidos',
+            self::Other => 'Otros',
+        };
+    }
+
+    /** Lucide icon of the kind. */
+    public function icon(): string
+    {
+        return match ($this) {
+            self::Image => 'image',
+            self::Document => 'file-text',
+            self::Spreadsheet => 'file-spreadsheet',
+            self::Presentation => 'presentation',
+            self::Archive => 'file-archive',
+            self::Other => 'file',
+        };
+    }
+
     public function label(): string
     {
         return match ($this) {

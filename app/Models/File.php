@@ -28,6 +28,24 @@ class File extends Model
         'avif' => 'image/avif',
     ];
 
+    /** Readable size in binary units with a decimal comma (1,2 MB), the one every list of files shows; null without one. */
+    public static function humanSize(int|float|string|null $bytes): ?string
+    {
+        if ($bytes === null || $bytes === '') {
+            return null;
+        }
+        $units = ['B', 'KB', 'MB', 'GB', 'TB'];
+        $value = max(0.0, (float) $bytes);
+        $unit = 0;
+        while ($value >= 1024 && $unit < count($units) - 1) {
+            $value /= 1024;
+            $unit++;
+        }
+        $decimals = $unit > 0 && $value < 10 && round($value, 1) !== round($value) ? 1 : 0;
+
+        return number_format($value, $decimals, ',', '.').' '.$units[$unit];
+    }
+
     /** Kind of the file by its extension (image, document, spreadsheet...). */
     public function kind(): ProofKind
     {
