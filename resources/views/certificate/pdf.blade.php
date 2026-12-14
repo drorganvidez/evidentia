@@ -3,6 +3,7 @@
     $hours = $certificate->hours ? rtrim(rtrim(number_format($certificate->hours, 2, ',', ''), '0'), ',') : null;
     $hoursText = $hours ? $hours . ($hours === '1' ? ' hora' : ' horas') : null;
     $start = $certificate->event?->start_datetime ? \Carbon\Carbon::parse($certificate->event->start_datetime) : null;
+    $qrDataUri = \App\Support\QrCode::pngDataUri($certificate->verifyUrl());
 @endphp
 <x-pdf.document :title="$certificate->typeLabel()" :subtitle="$certificate->recipient_name" :page-numbers="false" :footer-text="'Código ' . $certificate->code . ' · ' . $certificate->verifyUrl()">
     <style nonce="{{ Vite::cspNonce() }}">
@@ -30,6 +31,34 @@
             border-radius: 4pt;
             font-size: 9pt;
             color: #616875;
+            page-break-inside: avoid;
+        }
+
+        .certificate-verify__table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .certificate-verify__table td {
+            padding: 0;
+            vertical-align: middle;
+            border: 0;
+        }
+
+        .certificate-verify__text {
+            padding-right: 12pt;
+        }
+
+        .certificate-verify__qr {
+            width: 24mm;
+            text-align: right;
+        }
+
+        .certificate-qr {
+            display: inline-block;
+            width: 22mm;
+            height: 22mm;
+            background: #ffffff;
         }
 
         .certificate-code {
@@ -61,7 +90,17 @@
     </p>
 
     <div class="certificate-verify">
-        Código de verificación <span class="certificate-code">{{ $certificate->code }}</span><br>
-        Cualquiera puede comprobar su validez en {{ $certificate->verifyUrl() }}
+        <table class="certificate-verify__table">
+            <tr>
+                <td class="certificate-verify__text">
+                    Código de verificación <span class="certificate-code">{{ $certificate->code }}</span><br>
+                    Cualquiera puede comprobar su validez en {{ $certificate->verifyUrl() }}<br>
+                    También puede escanear el código QR para abrir la verificación directamente.
+                </td>
+                <td class="certificate-verify__qr">
+                    <img class="certificate-qr" src="{{ $qrDataUri }}" alt="QR de verificación" width="84" height="84">
+                </td>
+            </tr>
+        </table>
     </div>
 </x-pdf.document>
