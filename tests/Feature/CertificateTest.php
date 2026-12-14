@@ -8,7 +8,10 @@ use App\Models\Certificate;
 use App\Models\Event;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\CertificatePdf;
+use chillerlan\QRCode\QRCode as QrReader;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Throwable;
 use Tests\TestCase;
 
 class CertificateTest extends TestCase
@@ -106,6 +109,151 @@ class CertificateTest extends TestCase
 
         auth()->logout();
         $this->get(route('certificate.verify', $diploma->code))->assertSee('Código no válido');
+    }
+
+    public function test_certificate_and_diploma_pdfs_embed_a_scannable_qr_with_the_verification_url(): void
+    {
+        $student = $this->user('STUDENT', ['name' => 'Lucía', 'surname' => 'Pérez Romero']);
+        $event = Event::forceCreate(['name' => 'Taller de Git', 'hours' => 1.5, 'start_datetime' => '2026-10-20 09:00']);
+
+        $attendance = Certificate::create([
+            'type' => Certificate::ATTENDANCE,
+            'user_id' => $student->id,
+            'event_id' => $event->id,
+            'recipient_name' => 'Lucía Pérez Romero',
+            'title' => 'Taller de Git',
+            'hours' => 1.5,
+        ]);
+
+        $diploma = Certificate::create([
+            'type' => Certificate::DIPLOMA,
+            'recipient_name' => 'Ada Ponente',
+            'title' => 'impartir la charla de apertura',
+            'hours' => 2,
+        ]);
+
+        foreach ([$attendance, $diploma] as $certificate) {
+            $html = view('certificate.pdf', ['certificate' => $certificate])->render();
+
+            $this->assertStringContainsString('class="certificate-qr"', $html);
+            $this->assertStringNotContainsString('src="http', $html, 'The QR must be generated on the server without external services');
+
+            $pdf = CertificatePdf::render($certificate);
+
+            $this->assertStringStartsWith('%PDF', $pdf);
+            $this->assertContains(
+                $certificate->verifyUrl(),
+                $this->extractQrPayloadsFromPdf($pdf),
+                'The rendered PDF must contain a scannable QR pointing to '.$certificate->verifyUrl(),
+            );
+        }
+    }
+
+    /**
+     * Extracts every embedded PDF image XObject, reconstructs it as PNG via GD and returns all decoded QR payloads.
+     *
+     * @return list<string>
+     */
+    private function extractQrPayloadsFromPdf(string $pdf): array
+    {
+        $payloads = [];
+        $pattern = '/<<(?P<dict>(?:(?!<<|>>).|<<.*?>>)*?\/Subtype\s*\/Image(?:(?!<<|>>).|<<.*?>>)*?)>>\s*stream\r?\n(?P<stream>.*?)\r?\nendstream/s';
+
+        if (! preg_match_all($pattern, $pdf, $matches, PREG_SET_ORDER)) {
+            return [];
+        }
+
+        foreach ($matches as $match) {
+            $dict = $match['dict'];
+            if (! preg_match('/\/Width\s+(\d+)/', $dict, $w) || ! preg_match('/\/Height\s+(\d+)/', $dict, $h)) {
+                continue;
+            }
+            $width = (int) $w[1];
+            $height = (int) $h[1];
+
+            $raw = str_contains($dict, '/FlateDecode') ? @gzuncompress($match['stream']) : $match['stream'];
+            if (! is_string($raw) || $raw === '') {
+                continue;
+            }
+
+            $png = $this->pdfImageToPng($dict, $raw, $width, $height);
+            if ($png === null) {
+                continue;
+            }
+
+            try {
+                $payloads[] = (string) (new QrReader)->readFromBlob($png);
+            } catch (Throwable) {
+                // Other embedded images (such as the Evidentia brand mark) are not QR codes
+            }
+        }
+
+        return $payloads;
+    }
+
+    private function pdfImageToPng(string $dict, string $raw, int $width, int $height): ?string
+    {
+        $image = imagecreatetruecolor($width, $height);
+        if ($image === false) {
+            return null;
+        }
+
+        if (preg_match('/\/ColorSpace\s*\[\s*\/Indexed\s*\/DeviceRGB\s+\d+\s*<([0-9A-Fa-f\s]+)>\s*\]/', $dict, $pal)) {
+            $paletteBytes = hex2bin(preg_replace('/\s+/', '', $pal[1]));
+            if ($paletteBytes === false) {
+                imagedestroy($image);
+
+                return null;
+            }
+            $bits = preg_match('/\/BitsPerComponent\s+(\d+)/', $dict, $b) ? (int) $b[1] : 8;
+            $rowBytes = (int) ceil(($width * $bits) / 8);
+
+            for ($y = 0; $y < $height; $y++) {
+                for ($x = 0; $x < $width; $x++) {
+                    $byteIndex = $y * $rowBytes + intdiv($x * $bits, 8);
+                    if (! isset($raw[$byteIndex])) {
+                        continue;
+                    }
+                    $byte = ord($raw[$byteIndex]);
+                    $shift = 8 - $bits - (($x * $bits) % 8);
+                    $idx = ($byte >> $shift) & ((1 << $bits) - 1);
+                    $offset = $idx * 3;
+                    $r = ord($paletteBytes[$offset] ?? "\xFF");
+                    $g = ord($paletteBytes[$offset + 1] ?? "\xFF");
+                    $bVal = ord($paletteBytes[$offset + 2] ?? "\xFF");
+                    imagesetpixel($image, $x, $y, imagecolorallocate($image, $r, $g, $bVal));
+                }
+            }
+        } elseif (str_contains($dict, '/DeviceRGB')) {
+            $pos = 0;
+            for ($y = 0; $y < $height; $y++) {
+                for ($x = 0; $x < $width; $x++) {
+                    $r = ord($raw[$pos++] ?? "\xFF");
+                    $g = ord($raw[$pos++] ?? "\xFF");
+                    $bVal = ord($raw[$pos++] ?? "\xFF");
+                    imagesetpixel($image, $x, $y, imagecolorallocate($image, $r, $g, $bVal));
+                }
+            }
+        } elseif (str_contains($dict, '/DeviceGray')) {
+            $pos = 0;
+            for ($y = 0; $y < $height; $y++) {
+                for ($x = 0; $x < $width; $x++) {
+                    $v = ord($raw[$pos++] ?? "\xFF");
+                    imagesetpixel($image, $x, $y, imagecolorallocate($image, $v, $v, $v));
+                }
+            }
+        } else {
+            imagedestroy($image);
+
+            return null;
+        }
+
+        ob_start();
+        imagepng($image);
+        $png = ob_get_clean();
+        imagedestroy($image);
+
+        return is_string($png) ? $png : null;
     }
 
     private function user(string $role, array $attributes = []): User
