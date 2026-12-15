@@ -304,6 +304,10 @@ Route::middleware('auth')->group(function () {
         Route::get('certificates', [CertificateController::class, 'index'])->name('certificate.index');
         Route::get('certificates/create', [CertificateController::class, 'create'])->name('certificate.create');
         Route::post('certificates', [CertificateController::class, 'store'])->name('certificate.store');
+        Route::get('certificates/batch', [CertificateController::class, 'batch'])->name('certificate.batch');
+        Route::post('certificates/batch/preview', [CertificateController::class, 'batchPreview'])->name('certificate.batch.preview');
+        Route::post('certificates/batch/confirm', [CertificateController::class, 'batchConfirm'])->name('certificate.batch.confirm');
+        Route::get('certificates/batch/zip', [CertificateController::class, 'batchZip'])->name('certificate.batch.zip');
         Route::delete('certificates/{id}', [CertificateController::class, 'destroy'])->whereNumber('id')->name('certificate.destroy');
 
         Route::get('president/errors', [ErrorReportController::class, 'index'])->name('president.errors');
