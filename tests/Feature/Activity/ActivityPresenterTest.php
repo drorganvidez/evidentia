@@ -111,6 +111,7 @@ class ActivityPresenterTest extends TestCase
             ['attendee.created', ['status' => 'Checked In'], 'Checked In'],
             ['eventbrite.events_synced', ['created' => 2, 'updated' => 1], '2 nuevos · 1 actualizado'],
             ['eventbrite.attendees_synced', ['created' => 10, 'updated' => 0, 'unmatched' => 3], '10 nuevas · 0 actualizadas · 3 sin emparejar'],
+            ['certificate.batch_issued', ['count' => 5], '5 diplomas'],
             ['user.created', ['username' => 'juaperlop', 'roles' => ['STUDENT']], 'juaperlop'],
             ['user.roles_changed', ['before' => ['roles' => ['STUDENT']], 'after' => ['roles' => ['STUDENT', 'COORDINATOR']]], 'Estudiante → Estudiante, Coordinador'],
             ['user.deleted', ['roles' => ['STUDENT', 'SECRETARY'], 'bulk' => true], 'Estudiante, Secretario'],
