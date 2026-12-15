@@ -18,6 +18,7 @@
     <x-ui.page-header title="Certificados y diplomas"
         lede="Cada documento lleva un código que cualquiera comprueba en la página pública de verificación. Revocar uno invalida su código.">
         <x-slot:actions>
+            <x-ui.button icon="import" :href="route('certificate.batch')" id="certificate-batch">Emitir en lote</x-ui.button>
             <x-ui.button variant="primary" icon="plus" :href="route('certificate.create')" id="certificate-create">Emitir
                 diploma</x-ui.button>
         </x-slot:actions>

@@ -70,6 +70,7 @@ enum ActivityAction: string
 
     // Certificados y diplomas
     case CertificateIssued = 'certificate.issued';
+    case CertificateBatchIssued = 'certificate.batch_issued';
     case CertificateRevoked = 'certificate.revoked';
 
     // Gestión
@@ -180,6 +181,7 @@ enum ActivityAction: string
         'eventbrite.attendees_synced' => ['Asistencias sincronizadas', 'notice', 'attendance', Deadline::Attendees],
 
         'certificate.issued' => ['Diploma emitido', 'accepted', 'management', null],
+        'certificate.batch_issued' => ['Diplomas emitidos en lote', 'accepted', 'management', null],
         'certificate.revoked' => ['Certificado revocado', 'rejected', 'management', null],
 
         'user.created' => ['Usuario creado', 'accepted', 'management', null],

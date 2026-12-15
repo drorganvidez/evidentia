@@ -14,6 +14,7 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\Feature\Activity\AuthenticationActivityTest;
 use Tests\Feature\Activity\EventbriteSyncActivityTest;
+use Tests\Feature\CertificateBatchTest;
 use Tests\Feature\CertificateTest;
 use Tests\Feature\EventbriteAttendeeImportTest;
 use Tests\Feature\EvidenceCoauthorTest;
@@ -385,6 +386,7 @@ final class LegacyWrites
             'xls.upload.remove' => 'Fichero temporal de FilePond',
             'secretary.meeting.manage.minutes.create.step1_p' => 'No escribe',
             'secretary.meeting.manage.minutes.create.step2_p' => 'No escribe',
+            'certificate.batch.preview' => 'Vista previa del lote de diplomas, no escribe',
             'csp.report' => 'Sin sesión, solo log',
             'storage.local.upload' => 'Del framework',
             'ui.demo.upload' => 'Catálogo',
@@ -410,6 +412,7 @@ final class LegacyWrites
             'registercoordinator.attendee.load' => EventbriteSyncActivityTest::class,
             'registercoordinator.attendee.load.student.save' => EventbriteAttendeeImportTest::class,
             'certificate.store' => CertificateTest::class,
+            'certificate.batch.confirm' => CertificateBatchTest::class,
             'certificate.destroy' => CertificateTest::class,
             'evidence.coauthor.leave' => EvidenceCoauthorTest::class,
         ];
