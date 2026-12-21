@@ -13,10 +13,12 @@ use App\Models\Diary;
 use App\Models\DiaryPoint;
 use App\Models\Event;
 use App\Models\Evidence;
+use App\Models\File;
 use App\Models\Meeting;
 use App\Models\MeetingMinutes;
 use App\Models\MeetingRequest;
 use App\Models\Point;
+use App\Models\Proof;
 use App\Models\ReasonRejection;
 use App\Models\Role;
 use App\Models\Secretary;
@@ -24,10 +26,11 @@ use App\Models\SignatureSheet;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Data of the end-to-end tests: one person per role (password «evidentia», email <role>@e2e.test), a committee
- * with its coordinator and secretary, evidences in every state, a meeting with its minutes, an event with
+ * with its coordinator and secretary, evidences in every state (two with proofs of several kinds), a meeting with its minutes, an event with
  * attendances, a bonus and a default list, with every deadline open. Logística has a second coordinator, whose
  * evidence to it waits in the queue of the presidency with one sent to the committee of the presidency, which the
  * migrations create.
@@ -88,8 +91,24 @@ class E2eSeeder extends Seeder
             'title' => $title, 'description' => "<p>$title durante las jornadas.</p>", 'hours' => $hours,
             'status' => $status, 'user_id' => $author->id, 'committee_id' => $logistics->id,
         ]);
-        $evidence($student, 'Montaje del photocall', 'PENDING', 1.75);
-        $evidence($student, 'Cartelería del vestíbulo', 'ACCEPTED', 2);
+        $photocall = $evidence($student, 'Montaje del photocall', 'PENDING', 1.75);
+        $posters = $evidence($student, 'Cartelería del vestíbulo', 'ACCEPTED', 2);
+        // Mis pruebas and the groups by kind of the detail: six files of five kinds in one evidence, one in another
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
+        $pdf = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF";
+        $proof = function (Evidence $evidence, string $name, string $type, string $content) use ($student): void {
+            $route = 'proofs/'.$student->username.'/evidence_'.$evidence->id.'/'.$name.'.'.$type;
+            Storage::put($route, $content);
+            $file = File::create(['name' => $name, 'type' => $type, 'route' => $route, 'size' => strlen($content)]);
+            Proof::create(['evidence_id' => $evidence->id, 'file_id' => $file->id]);
+        };
+        $proof($photocall, 'photocall-montado', 'png', $png);
+        $proof($photocall, 'photocall-detalle', 'png', $png);
+        $proof($photocall, 'plano-del-montaje', 'pdf', $pdf);
+        $proof($photocall, 'turnos-de-montaje', 'xlsx', 'PK turnos');
+        $proof($photocall, 'fotos-originales', 'zip', 'PK fotos');
+        $proof($photocall, 'presentacion-al-equipo', 'pptx', 'PK diapositivas');
+        $proof($posters, 'cartel-vestibulo', 'pdf', $pdf);
         $rejected = $evidence($student, 'Recogida de material', 'REJECTED', 0.5);
         ReasonRejection::forceCreate(['evidence_id' => $rejected->id, 'reason' => 'Faltan las fotos del montaje terminado.']);
         $evidence($student, 'Borrador de la memoria', 'DRAFT', 1);
