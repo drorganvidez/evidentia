@@ -117,6 +117,10 @@ class EvidenceController extends Controller
     public function duplicate($id)
     {
         $evidence = Evidence::with('coauthors')->findOrFail($id);
+        // solo la versión vigente y no eliminada; la interfaz no ofrece otras
+        abort_if(! $evidence->last || $evidence->status === 'BIN', 404);
+        // los coautores que ya no se pueden elegir no llegan preseleccionados
+        $evidence->setRelation('coauthors', $evidence->coauthors->whereIn('id', $this->coauthor_ids())->values());
 
         if (! session()->hasOldInput()) {
             Storage::deleteDirectory('tmp/'.Auth::user()->username.'/'.session()->token().'/');
