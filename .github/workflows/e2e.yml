@@ -84,6 +84,7 @@ jobs:
     if: ${{ !cancelled() }}
     needs: playwright
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
 
     steps:
       - uses: actions/checkout@v7
@@ -106,8 +107,15 @@ jobs:
 
       - name: Merge reports
         run: |
+          shopt -s nullglob
           mkdir all-blob-reports
-          for dir in blob-reports/*; do mv "$dir"/*.zip "all-blob-reports/$(basename "$dir").zip"; done
+          for dir in blob-reports/*/; do
+            for zip in "$dir"*.zip; do mv "$zip" "all-blob-reports/$(basename "$dir").zip"; done
+          done
+          if [ -z "$(ls -A all-blob-reports)" ]; then
+            echo "::warning::Ningún shard ha subido su informe; no hay nada que unir."
+            exit 0
+          fi
           npx playwright merge-reports --reporter html ./all-blob-reports
 
       - name: Upload Playwright report
