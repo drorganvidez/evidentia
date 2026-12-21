@@ -84,6 +84,55 @@ test.describe('Evidencias de la estudiante', () => {
         await expect(page.getByRole('combobox', { name: 'Comité', exact: true })).toBeVisible();
         await audit(page, ui);
     });
+
+    test('duplica una evidencia propia como borrador independiente', async ({
+        page,
+        ui,
+    }, testInfo) => {
+        const copyTitle = `Copia del photocall ${testInfo.project.name} ${Date.now()}`;
+
+        await signIn(page, 'estudiante');
+        await page.goto('/evidence/list');
+        await page
+            .getByRole('link', { name: 'Duplicar Montaje del photocall', exact: true })
+            .click();
+
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nueva evidencia');
+        await expect(page.getByLabel('Título')).toHaveValue('Montaje del photocall');
+        await expect(page.getByLabel('Horas')).toHaveValue('');
+        await expect(page.getByLabel('Minutos')).toHaveValue('');
+        await expect(page.getByRole('combobox', { name: 'Comité', exact: true })).toHaveValue(
+            'Logística',
+        );
+        await expect(page.getByLabel('Descripción')).toHaveValue(
+            'Montaje del photocall durante las jornadas.',
+        );
+        await audit(page, ui);
+
+        await openFromList(page, 'Cartelería del vestíbulo');
+        await page.getByRole('link', { name: 'Duplicar', exact: true }).click();
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nueva evidencia');
+        await expect(page.getByLabel('Título')).toHaveValue('Cartelería del vestíbulo');
+        await expect(page.getByLabel('Horas')).toHaveValue('');
+        await expect(page.getByLabel('Minutos')).toHaveValue('');
+
+        await page.getByLabel('Título').fill(copyTitle);
+        await page.getByLabel('Horas').fill('1');
+        await page.getByRole('button', { name: 'Guardar borrador' }).click();
+
+        await expect(page).toHaveURL(/\/evidence\/list$/);
+        await expect(page.getByText('Evidencia creada con éxito.').first()).toBeVisible();
+
+        await openFromList(page, copyTitle);
+        await expect(page.getByRole('definition').filter({ hasText: '1,00 h' })).toBeVisible();
+        await expect(
+            page.getByRole('list', { name: 'Historial de la evidencia' }),
+        ).not.toContainText('Editada');
+
+        await page.getByRole('button', { name: 'Eliminar', exact: true }).click();
+        await page.getByRole('alertdialog').getByRole('button', { name: 'Sí, eliminar' }).click();
+        await expect(page.getByText('Evidencia borrada con éxito.').first()).toBeVisible();
+    });
 });
 
 test.describe('Una evidencia de principio a fin', () => {

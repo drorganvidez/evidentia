@@ -184,6 +184,7 @@ class PageAccessTest extends TestCase
             'evidence.create' => [[], self::WITH_EVIDENCES],
             'evidence.view' => [['id' => 'evidence'], ['STUDENT']],
             'evidence.edit' => [['id' => 'draft'], ['STUDENT']],
+            'evidence.duplicate' => [['id' => 'evidence'], ['STUDENT']],
             'proof.download' => [['id' => 'proof'], ['STUDENT', 'COORDINATOR', 'PRESIDENT', 'LECTURE']],
             'proof.view' => [['id' => 'proof'], ['STUDENT', 'COORDINATOR', 'PRESIDENT', 'LECTURE']],
             'upload.load' => [['file_name' => 'missing.pdf'], []],
