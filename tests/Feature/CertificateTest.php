@@ -253,15 +253,12 @@ class CertificateTest extends TestCase
                 }
             }
         } else {
-            imagedestroy($image);
-
             return null;
         }
 
         ob_start();
         imagepng($image);
         $png = ob_get_clean();
-        imagedestroy($image);
 
         return is_string($png) ? $png : null;
     }

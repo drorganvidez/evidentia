@@ -98,7 +98,8 @@
                     También puede escanear el código QR para abrir la verificación directamente.
                 </td>
                 <td class="certificate-verify__qr">
-                    <img class="certificate-qr" src="{{ $qrDataUri }}" alt="QR de verificación" width="84" height="84">
+                    <img class="certificate-qr" src="{{ $qrDataUri }}" alt="QR de verificación" width="84"
+                        height="84">
                 </td>
             </tr>
         </table>

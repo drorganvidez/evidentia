@@ -42,7 +42,6 @@ class QrCodeTest extends TestCase
                 $colours[sprintf('#%02x%02x%02x', $rgb['red'], $rgb['green'], $rgb['blue'])] = true;
             }
         }
-        imagedestroy($image);
 
         $palette = array_keys($colours);
         sort($palette);
