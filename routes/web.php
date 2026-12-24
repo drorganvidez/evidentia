@@ -23,6 +23,7 @@ use App\Http\Controllers\IntegrityController;
 use App\Http\Controllers\ManagementController;
 use App\Http\Controllers\MeetingController;
 use App\Http\Controllers\MeetingSecretaryController;
+use App\Http\Controllers\MyProofsController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PresidencyReviewController;
 use App\Http\Controllers\ProfileController;
@@ -384,6 +385,7 @@ Route::middleware('auth')->group(function () {
     // EVIDENCES
     Route::get('evidence/list', [EvidenceController::class, 'list'])->name('evidence.list');
     Route::get('evidence/archive', [EvidenceController::class, 'archive'])->name('evidence.archive');
+    Route::get('proof/list', [MyProofsController::class, 'index'])->name('proof.list');
 
     Route::middleware([CheckUploadEvidences::class])->group(function () {
         Route::get('evidence/create', [EvidenceController::class, 'create'])->name('evidence.create');
@@ -399,6 +401,7 @@ Route::middleware('auth')->group(function () {
 
         Route::middleware(CheckUploadEvidences::class)->group(function () {
             Route::get('evidence/edit/{id}', [EvidenceController::class, 'edit'])->name('evidence.edit')->middleware(EvidenceCanBeEdited::class);
+            Route::get('evidence/duplicate/{id}', [EvidenceController::class, 'duplicate'])->name('evidence.duplicate');
             Route::post('evidence/draft/edit', [EvidenceController::class, 'draft_edit'])->name('evidence.draft.edit')->middleware(EvidenceCanBeEdited::class);
             Route::post('evidence/publish/edit', [EvidenceController::class, 'publish_edit'])->name('evidence.publish.edit')->middleware(EvidenceCanBeEdited::class);
             Route::post('evidence/reedit', [EvidenceController::class, 'reedit'])->name('evidence.reedit');

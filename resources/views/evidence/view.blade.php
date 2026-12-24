@@ -193,7 +193,7 @@
                 <x-slot:extra>
                     <x-ui.badge variant="count">{{ $proofs->count() }}</x-ui.badge>
                 </x-slot:extra>
-                <x-ui.file-list :files="$proofs" label="Pruebas de la evidencia" />
+                <x-ui.file-list :files="$proofs" label="Pruebas de la evidencia" grouped />
             </x-ui.card>
         </div>
 

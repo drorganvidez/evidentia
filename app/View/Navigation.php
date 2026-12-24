@@ -80,6 +80,7 @@ final class Navigation
                 $mine[] = $item('Nueva evidencia', 'evidence.create', 'plus');
             }
             $mine[] = $item('Mis evidencias', 'evidence.list', 'file-text', ['evidence.view', 'evidence.edit']);
+            $mine[] = $item('Mis pruebas', 'proof.list', 'paperclip');
             $mine[] = $item('Mis reuniones', 'meeting.list', 'handshake');
             if ($has('STUDENT')) {
                 $mine[] = $item('Mis asistencias', 'attendee.list', 'ticket');

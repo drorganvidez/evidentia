@@ -159,4 +159,71 @@ class FileListTest extends ComponentTestCase
         $this->assertUniqueIds($html);
         $this->assertCspSafe($html);
     }
+
+    public function test_a_few_files_stay_one_list_even_when_grouped(): void
+    {
+        $html = $this->list('label="Pruebas" grouped');
+
+        $this->assertStringNotContainsString('data-file-groups', $html);
+        $this->assertSame(1, substr_count($html, '<ul'));
+        $this->assertStringNotContainsString('<h3', $html);
+    }
+
+    public function test_grouped_splits_more_than_four_files_by_kind_under_a_heading_with_the_count(): void
+    {
+        $files = [
+            ['name' => 'cartel.png', 'size' => 10, 'href' => '/f/1', 'type' => 'png'],
+            ['name' => 'memoria.pdf', 'size' => 10, 'href' => '/f/2', 'type' => 'pdf'],
+            ['name' => 'foto.JPG', 'size' => 10, 'href' => '/f/3', 'type' => 'JPG'],
+            ['name' => 'horas.xlsx', 'size' => 10, 'href' => '/f/4', 'type' => null],
+            ['name' => 'diseño.psd', 'size' => 10, 'href' => '/f/5', 'type' => 'psd'],
+            ['name' => 'acta.pdf', 'size' => 10, 'href' => '/f/6', 'type' => 'application/pdf'],
+        ];
+
+        $html = $this->render('<x-ui.file-list :files="$files" label="Pruebas de la evidencia" grouped />', ['files' => $files]);
+
+        $this->assertStringContainsString('data-file-groups', $html);
+        $this->assertSame(['image', 'document', 'spreadsheet', 'other'], $this->kindGroups($html), 'In the order of the kinds, Other last');
+        $this->assertSame(4, substr_count($html, '<h3'));
+        $this->assertSame(4, substr_count($html, '<ul'));
+        $this->assertMatchesRegularExpression('/Imágenes\s*<span[^>]*>\s*2\s*</', $html);
+        $this->assertMatchesRegularExpression('/Documentos\s*<span[^>]*>\s*2\s*</', $html);
+        $this->assertStringContainsString('aria-label="Imágenes · Pruebas de la evidencia"', $html);
+        $this->assertSeeInOrderIn($html, ['cartel.png', 'foto.JPG', 'memoria.pdf', 'acta.pdf', 'horas.xlsx', 'diseño.psd']);
+        $this->assertUniqueIds($html);
+        $this->assertCspSafe($html);
+    }
+
+    public function test_many_files_of_one_kind_or_without_grouped_stay_one_list(): void
+    {
+        $pdfs = array_map(fn (int $i) => ['name' => "acta-{$i}.pdf", 'size' => 10, 'href' => "/f/{$i}", 'type' => 'pdf'], range(1, 6));
+        $mixed = [...$pdfs, ['name' => 'foto.png', 'size' => 10, 'href' => '/f/9', 'type' => 'png']];
+
+        foreach ([
+            $this->render('<x-ui.file-list :files="$files" grouped />', ['files' => $pdfs]),
+            $this->render('<x-ui.file-list :files="$files" />', ['files' => $mixed]),
+        ] as $html) {
+            $this->assertStringNotContainsString('data-file-groups', $html);
+            $this->assertSame(1, substr_count($html, '<ul'));
+        }
+    }
+
+    /** @return list<string> */
+    private function kindGroups(string $html): array
+    {
+        preg_match_all('/data-file-group="([a-z]+)"/', $html, $matches);
+
+        return $matches[1];
+    }
+
+    /** @param  list<string>  $needles */
+    private function assertSeeInOrderIn(string $html, array $needles): void
+    {
+        $offset = 0;
+        foreach ($needles as $needle) {
+            $position = strpos($html, $needle, $offset);
+            $this->assertNotFalse($position, "{$needle} appears after the previous one");
+            $offset = $position + strlen($needle);
+        }
+    }
 }
