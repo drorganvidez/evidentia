@@ -30,15 +30,15 @@
 
     <div class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)] lg:gap-8">
         <x-ui.card :title="$editing ? $evidence->title : 'Datos de la evidencia'" :level="2" id="evidence-card">
-            <x-ui.form :action="$route_draft" files id="evidence-form" busy-label="Guardando"
-                :local-draft-key="\App\Support\FormDraftKey::evidence((int) Auth::id(), $editing ? (int) $evidence->id : null)" :fields="[
-                'title' => 'Título',
-                'hours' => 'Horas',
-                'minutes' => 'Minutos',
-                'committee' => 'Comité',
-                'coauthors' => 'Coautores',
-                'description' => 'Descripción',
-            ]">
+            <x-ui.form :action="$route_draft" files id="evidence-form" busy-label="Guardando" :local-draft-key="\App\Support\FormDraftKey::evidence((int) Auth::id(), $editing ? (int) $evidence->id : null)"
+                :local-draft-version="$editing ? $evidence->updated_at->toISOString() : null" :local-draft-context="$editing ? ['committee_id' => (int) $evidence->committee_id] : []" :fields="[
+                    'title' => 'Título',
+                    'hours' => 'Horas',
+                    'minutes' => 'Minutos',
+                    'committee' => 'Comité',
+                    'coauthors' => 'Coautores',
+                    'description' => 'Descripción',
+                ]">
                 @if ($editing)
                     <input type="hidden" name="_id" value="{{ $evidence->id }}">
                 @endif

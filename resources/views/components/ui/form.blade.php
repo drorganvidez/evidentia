@@ -27,6 +27,8 @@
     'focusSummary' => true,
     'bag' => 'default',
     'localDraftKey' => null,
+    'localDraftVersion' => null,
+    'localDraftContext' => [],
 ])
 @php
     throw_if(blank($action), InvalidArgumentException::class, 'The form component needs an action.');
@@ -76,43 +78,51 @@
     @if ($novalidate) novalidate @endif
     @if ($id !== null) id="{{ $id }}" @endif x-data="busyForm"
     @if ($localDraftKey !== null) data-local-draft-key="{{ $localDraftKey }}" @endif
+    @if ($localDraftKey !== null) data-local-draft-version="{{ $localDraftVersion ?? '' }}"
+        data-local-draft-context="{{ json_encode($localDraftContext, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) }}" @endif
     data-busy-label="{{ $busyLabel }}" @if ($download) data-download @endif x-on:submit="submit"
     x-bind:aria-busy="busy ? 'true' : 'false'" {{ $attributes->class(['grid grid-cols-[minmax(0,1fr)] gap-6']) }}>
-    @if ($formMethod !== 'get')
-        @csrf
-    @endif
-    @if ($spoofed !== null)
-        @method($spoofed)
-    @endif
-    @if ($items !== [])
-        <div role="group" aria-labelledby="{{ $summaryId }}" tabindex="-1"
-            @if ($focusSummary) autofocus @endif
-            class="rounded-lg border border-rejected/30 bg-rejected-glass p-4 text-rejected-ink">
-            <p id="{{ $summaryId }}" class="font-bold">{{ $summaryTitle }}</p>
-            @php($summaryLink = 'underline underline-offset-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center')
-            <ul class="mt-2 grid gap-1 text-md">
-                @foreach ($items as $item)
-                    <li>
-                        <a href="#{{ $item['id'] }}" class="{{ $summaryLink }}">{{ $item['label'] }} ·
-                            {{ $item['message'] }}</a>
-                    </li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
     @if ($localDraftKey !== null)
-        <x-ui.alert tone="notice" compact title="Hay un borrador guardado" x-show="draftAvailable" x-cloak>
-            <p>¿Quieres recuperar lo que escribiste o descartar el borrador?</p>
+        <x-ui.alert tone="notice" compact title="Hay un borrador guardado" role="alertdialog" aria-modal="true"
+            aria-live="assertive" aria-label="Hay un borrador guardado" tabindex="-1" x-ref="draftPrompt"
+            x-on:keydown="handleDraftKeydown($event)" x-show="draftAvailable" x-cloak>
+            <p x-text="draftDescription"></p>
             <x-slot:actions>
-                <x-ui.button type="button" variant="primary" x-on:click="recoverDraft">Recuperar</x-ui.button>
-                <x-ui.button type="button" variant="ghost" x-on:click="discardDraft">Descartar</x-ui.button>
+                <x-ui.button type="button" variant="primary" data-draft-action="recover"
+                    x-on:click="recoverDraft">Recuperar</x-ui.button>
+                <x-ui.button type="button" variant="ghost" data-draft-action="discard"
+                    x-on:click="discardDraft">Descartar</x-ui.button>
             </x-slot:actions>
         </x-ui.alert>
     @endif
-    <div x-bind:inert="draftAvailable" class="grid grid-cols-[minmax(0,1fr)] gap-5">{{ $slot }}</div>
-    @isset($actions)
-        <div
-            {{ $actions->attributes->class(['flex flex-col gap-3 border-t border-rule pt-5 *:justify-center md:flex-row-reverse md:items-center']) }}>
-            {{ $actions }}</div>
-    @endisset
+    <div x-bind:inert="draftAvailable" class="grid grid-cols-[minmax(0,1fr)] gap-6">
+        @if ($formMethod !== 'get')
+            @csrf
+        @endif
+        @if ($spoofed !== null)
+            @method($spoofed)
+        @endif
+        @if ($items !== [])
+            <div role="group" aria-labelledby="{{ $summaryId }}" tabindex="-1"
+                @if ($focusSummary) autofocus @endif
+                class="rounded-lg border border-rejected/30 bg-rejected-glass p-4 text-rejected-ink">
+                <p id="{{ $summaryId }}" class="font-bold">{{ $summaryTitle }}</p>
+                @php($summaryLink = 'underline underline-offset-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center')
+                <ul class="mt-2 grid gap-1 text-md">
+                    @foreach ($items as $item)
+                        <li>
+                            <a href="#{{ $item['id'] }}" class="{{ $summaryLink }}">{{ $item['label'] }} ·
+                                {{ $item['message'] }}</a>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+        <div class="grid grid-cols-[minmax(0,1fr)] gap-5">{{ $slot }}</div>
+        @isset($actions)
+            <div
+                {{ $actions->attributes->class(['flex flex-col gap-3 border-t border-rule pt-5 *:justify-center md:flex-row-reverse md:items-center']) }}>
+                {{ $actions }}</div>
+        @endisset
+    </div>
 </form>

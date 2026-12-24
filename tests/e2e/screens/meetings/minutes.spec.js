@@ -69,7 +69,11 @@ test.describe('Actas', () => {
         const key = await form.getAttribute('data-local-draft-key');
 
         await page.getByLabel('Título', { exact: true }).first().fill('Acta local recuperable');
+        await page.getByLabel('Fecha').fill('2026-10-17');
+        await page.getByLabel('Hora', { exact: true }).fill('14:25');
         await page.getByLabel('Lugar').fill('Sala de trabajo');
+        await page.getByLabel('Horas').fill('3');
+        await page.getByLabel('Minutos').fill('15');
         await alpineReady(page);
         await page.getByRole('button', { name: 'Añadir punto' }).click();
         const point = page.locator('[data-point]').last();
@@ -83,17 +87,40 @@ test.describe('Actas', () => {
                 page.evaluate((draftKey) => {
                     const saved = localStorage.getItem(draftKey);
 
-                    return saved ? JSON.parse(saved).points?.at(-1)?.agreements?.[0]?.description : null;
+                    return saved
+                        ? JSON.parse(saved).points?.at(-1)?.agreements?.[0]?.description
+                        : null;
                 }, key),
             )
             .toBe('Acuerdo conservado tras recargar.');
 
+        await expect
+            .poll(() =>
+                page.evaluate((draftKey) => {
+                    const saved = localStorage.getItem(draftKey);
+
+                    return saved ? JSON.parse(saved).context?.committee_name : null;
+                }, key),
+            )
+            .toBe('Logística');
+
         await page.reload();
-        await expect(page.getByText('Hay un borrador guardado', { exact: true })).toBeVisible();
+        const prompt = page.getByRole('alertdialog', { name: 'Hay un borrador guardado' });
+
+        await expect(prompt).toBeVisible();
+        await expect(prompt).toContainText(
+            'horas, minutos, comité, fecha y hora del acta, además de sus puntos y acuerdos',
+        );
+        await expect(prompt).toContainText('Los adjuntos no se conservan.');
         await page.getByRole('button', { name: 'Recuperar' }).click();
         await expect(page.getByLabel('Título', { exact: true }).first()).toHaveValue(
             'Acta local recuperable',
         );
+        await expect(page.getByLabel('Fecha')).toHaveValue('2026-10-17');
+        await expect(page.getByLabel('Hora', { exact: true })).toHaveValue('14:25');
+        await expect(page.getByLabel('Horas')).toHaveValue('3');
+        await expect(page.getByLabel('Minutos')).toHaveValue('15');
+        await expect(page.getByLabel('Lugar')).toHaveValue('Sala de trabajo');
         await expect(page.locator('[data-field="title"]').last()).toHaveValue(
             'Punto guardado localmente',
         );
@@ -103,6 +130,74 @@ test.describe('Actas', () => {
         await expect(page.locator('[data-field="agreement"]').last()).toHaveValue(
             'Acuerdo conservado tras recargar.',
         );
+    });
+
+    test('no ofrece recuperar un borrador si el acta original cambió después', async ({ page }) => {
+        await page.goto('/secretary/meeting/manage/minutes/list');
+
+        const link = page.getByRole('link', { name: 'Reunión de logística', exact: true });
+        const editUrl = await link.getAttribute('href');
+
+        await link.click();
+        const form = page.locator('#minutes-form');
+        const key = await form.getAttribute('data-local-draft-key');
+        const originalPlace = await page.getByLabel('Lugar').inputValue();
+        const originalVersion = await form.getAttribute('data-local-draft-version');
+
+        await page.getByLabel('Lugar').fill('Borrador local pendiente');
+        await expect
+            .poll(() => page.evaluate((draftKey) => localStorage.getItem(draftKey), key))
+            .not.toBeNull();
+
+        const secondContext = await page.context().browser().newContext();
+        let restoreMeeting = null;
+        let meetingChanged = false;
+
+        try {
+            const secondPage = await secondContext.newPage();
+            await signIn(secondPage, 'secretario');
+            await secondPage.goto(editUrl);
+
+            const secondForm = secondPage.locator('#minutes-form');
+            const action = await secondForm.getAttribute('action');
+            const entries = await secondForm.evaluate((element) =>
+                Array.from(new FormData(element).entries())
+                    .filter(([, value]) => typeof value === 'string')
+                    .map(([name, value]) => [name, value]),
+            );
+            const postPlace = (place) => {
+                const data = new URLSearchParams(entries);
+                data.set('place', place);
+
+                return secondPage.request.post(action, {
+                    data: data.toString(),
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    maxRedirects: 0,
+                });
+            };
+            restoreMeeting = () => postPlace(originalPlace);
+
+            await page.waitForTimeout(1100);
+            const updateResponse = await postPlace('Sala modificada en otra sesión');
+            expect(updateResponse.status()).toBe(302);
+            meetingChanged = true;
+
+            await page.reload();
+            await expect(page.getByRole('alertdialog')).toHaveCount(0);
+            await expect
+                .poll(() => page.evaluate((draftKey) => localStorage.getItem(draftKey), key))
+                .toBeNull();
+            await expect(form).not.toHaveAttribute('data-local-draft-version', originalVersion);
+
+            const restoreResponse = await restoreMeeting();
+            expect(restoreResponse.status()).toBe(302);
+            meetingChanged = false;
+        } finally {
+            if (meetingChanged && restoreMeeting) {
+                await restoreMeeting();
+            }
+            await secondContext.close();
+        }
     });
 
     test('aísla los borradores del acta nueva y de un acta existente', async ({ page }) => {
@@ -146,7 +241,9 @@ test.describe('Actas', () => {
                 page.evaluate((draftKey) => {
                     const saved = localStorage.getItem(draftKey);
 
-                    return saved ? JSON.parse(saved).points?.[0]?.agreements?.[0]?.description : null;
+                    return saved
+                        ? JSON.parse(saved).points?.[0]?.agreements?.[0]?.description
+                        : null;
                 }, editKey),
             )
             .toBe('Borrador actualizado para descartar.');

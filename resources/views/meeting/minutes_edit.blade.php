@@ -21,18 +21,21 @@
 
     @include('meeting.partials.tabs')
 
-    <x-ui.form :action="route('secretary.meeting.manage.minutes.save')" id="minutes-form"
-        :local-draft-key="\App\Support\FormDraftKey::minutes((int) Auth::id(), (int) $meeting_minutes->id)" :fields="[
-        'title' => 'Título',
-        'date' => 'Fecha',
-        'time' => 'Hora',
-        'place' => 'Lugar',
-        'type' => 'Tipo',
-        'modality' => 'Modalidad',
-        'hours' => 'Horas',
-        'minutes' => 'Minutos',
-        'users' => 'Asistentes',
-    ]">
+    <x-ui.form :action="route('secretary.meeting.manage.minutes.save')" id="minutes-form" :local-draft-key="\App\Support\FormDraftKey::minutes((int) Auth::id(), (int) $meeting_minutes->id)" :local-draft-version="$meeting->updated_at->toISOString()" :local-draft-context="[
+        'committee_id' => (int) $meeting->committee_id,
+        'committee_name' => (string) $meeting->committee?->name,
+    ]"
+        :fields="[
+            'title' => 'Título',
+            'date' => 'Fecha',
+            'time' => 'Hora',
+            'place' => 'Lugar',
+            'type' => 'Tipo',
+            'modality' => 'Modalidad',
+            'hours' => 'Horas',
+            'minutes' => 'Minutos',
+            'users' => 'Asistentes',
+        ]">
         <input type="hidden" name="_id" value="{{ $meeting_minutes->id }}">
 
         @include('meeting.partials.minutes-fields', [
