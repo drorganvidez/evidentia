@@ -1,3 +1,5 @@
+import { clearFormDrafts } from '../formDrafts';
+
 /**
  * Component of <x-ui.notices>: feeds the session messages into the notices store, listens to the ui-notice
  * window event and exposes the store to the template.
@@ -13,6 +15,7 @@ export default function notices() {
     // Plain closure variables: a DOM node inside the reactive state would be proxied and could not take the focus
     let root = null;
     let origin = null;
+    let onLogout = null;
 
     const remember = (event) => {
         if (event.relatedTarget instanceof HTMLElement && !root.contains(event.relatedTarget)) {
@@ -24,6 +27,74 @@ export default function notices() {
         init() {
             root = this.$root;
             root.addEventListener('focusin', remember);
+
+            const userId = root.dataset.localDraftUser;
+            if (userId) {
+                try {
+                    sessionStorage.setItem('evidentia.form-draft.user-id', userId);
+                } catch {
+                    this.add({
+                        tone: 'rejected',
+                        text: 'No se pudo recordar la cuenta para limpiar sus borradores al salir.',
+                    });
+                }
+            }
+
+            if (window.location.pathname.replace(/\/+$/, '').endsWith('/login')) {
+                try {
+                    const previousUserId = sessionStorage.getItem('evidentia.form-draft.user-id');
+
+                    if (previousUserId && this.clearFormDrafts(previousUserId)) {
+                        sessionStorage.removeItem('evidentia.form-draft.user-id');
+                    }
+                } catch {
+                    this.add({
+                        tone: 'rejected',
+                        text: 'No se pudo comprobar si quedaban borradores de esta cuenta.',
+                    });
+                }
+            }
+
+            onLogout = (event) => {
+                const form = event.target;
+
+                if (!(form instanceof HTMLFormElement) || form.method.toLowerCase() !== 'post') {
+                    return;
+                }
+
+                const action = new URL(form.action, window.location.href);
+                if (
+                    action.origin === window.location.origin &&
+                    action.pathname.replace(/\/+$/, '') === '/logout'
+                ) {
+                    const userId = root.dataset.localDraftUser;
+
+                    try {
+                        sessionStorage.setItem('evidentia.form-draft.user-id', userId);
+                    } catch {
+                        this.add({
+                            tone: 'rejected',
+                            text: 'No se pudo preparar la limpieza de borradores al cerrar sesión.',
+                        });
+                    }
+
+                    window.dispatchEvent(new Event('evidentia:form-drafts:logout'));
+                    this.clearFormDrafts(userId);
+                }
+            };
+            document.addEventListener('submit', onLogout, true);
+
+            const draftKey = root.dataset.localDraftClear;
+            if (draftKey) {
+                try {
+                    localStorage.removeItem(draftKey);
+                } catch {
+                    this.add({
+                        tone: 'rejected',
+                        text: 'No se pudo borrar el borrador guardado en este navegador.',
+                    });
+                }
+            }
 
             let messages;
 
@@ -38,6 +109,25 @@ export default function notices() {
 
         destroy() {
             root?.removeEventListener('focusin', remember);
+
+            if (onLogout) {
+                document.removeEventListener('submit', onLogout, true);
+            }
+        },
+
+        clearFormDrafts(userId) {
+            try {
+                clearFormDrafts(userId);
+
+                return true;
+            } catch {
+                this.add({
+                    tone: 'rejected',
+                    text: 'No se pudieron borrar los borradores de evidencias y actas de esta cuenta.',
+                });
+
+                return false;
+            }
         },
 
         /** x-on:ui-notice.window: $dispatch('ui-notice', { tone, text, timeout, href, action }) from any component */

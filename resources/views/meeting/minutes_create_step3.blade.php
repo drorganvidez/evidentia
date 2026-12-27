@@ -1,6 +1,7 @@
 {{-- New minutes, step 3: the meeting data, the attendees and the points, filled from the call and the sheet chosen --}}
 @php
     $agenda = $meeting_request?->diary?->diaryPoints?->map(fn($point) => ['title' => $point->point])->all() ?? [];
+    $committee = Auth::user()->secretary->committee;
 @endphp
 <x-layout.app title="Nueva acta" :breadcrumbs="[
     ['label' => 'Inicio', 'href' => route('home')],
@@ -14,7 +15,7 @@
 
     @include('meeting.partials.minutes-steps', ['step' => 3])
 
-    <x-ui.form :action="route('secretary.meeting.manage.minutes.create.step3_p')" id="minutes-form" :fields="[
+    <x-ui.form :action="route('secretary.meeting.manage.minutes.create.step3_p')" id="minutes-form" :local-draft-key="\App\Support\FormDraftKey::minutes((int) Auth::id())" :local-draft-context="['committee_id' => (int) $committee->id, 'committee_name' => (string) $committee->name]" :fields="[
         'title' => 'Título',
         'date' => 'Fecha',
         'time' => 'Hora',

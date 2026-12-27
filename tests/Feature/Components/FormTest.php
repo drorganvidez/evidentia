@@ -26,7 +26,9 @@ class FormTest extends ComponentTestCase
         $this->assertStringContainsString('data-busy-label="Guardando"', $html);
         $this->assertStringContainsString('x-on:submit="submit"', $html);
         $this->assertStringContainsString('x-bind:aria-busy="busy ? \'true\' : \'false\'"', $html);
-        $this->assertStringContainsString('<div class="grid grid-cols-[minmax(0,1fr)] gap-5">Campos</div>', $html);
+        $this->assertStringContainsString('x-bind:inert="draftAvailable"', $html);
+        $this->assertStringContainsString('class="grid grid-cols-[minmax(0,1fr)] gap-5"', $html);
+        $this->assertStringContainsString('Campos</div>', $html);
         $this->assertStringNotContainsString('enctype', $html);
         $this->assertStringNotContainsString('_method', $html);
         $this->assertStringNotContainsString('data-download', $html);

@@ -27,7 +27,7 @@
         default => ['border-notice/30 bg-notice-glass text-notice-ink', 'bg-notice/18', 'info'],
     };
     $icon ??= $toneIcon;
-    $role = in_array($role, ['status', 'alert'], true) ? $role : 'note';
+    $role = in_array($role, ['status', 'alert', 'alertdialog'], true) ? $role : 'note';
     $layout = $compact
         ? 'gap-3 p-4'
         : 'gap-3 p-4 md:grid-cols-[auto_minmax(0,1fr)] md:gap-x-5 md:gap-y-3 md:px-8 md:py-6';

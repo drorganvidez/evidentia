@@ -1,4 +1,4 @@
-import { PASSWORD } from '../../fixtures/auth.js';
+import { PASSWORD, signIn } from '../../fixtures/auth.js';
 import { contrast, expect, test } from '../../fixtures/ui.js';
 
 /**
@@ -41,6 +41,114 @@ function smallTargets() {
 }
 
 test.describe('Acceso', () => {
+    test('al mostrar el acceso limpia solo los borradores de la última cuenta', async ({
+        page,
+    }) => {
+        await page.addInitScript(() => {
+            sessionStorage.setItem('evidentia.form-draft.user-id', '22');
+            localStorage.setItem('evidentia.form-draft.v1:22:evidence:17', 'evidence');
+            localStorage.setItem('evidentia.form-draft.v1:22:minutes:new', 'minutes');
+            localStorage.setItem('evidence.form-draft.v1:22:17', 'evidence-v1');
+            localStorage.setItem('minutes.form-draft.v1:22:17', 'minutes-v1');
+            localStorage.setItem('evidentia.form-draft.v1:33:evidence:new', 'other-user');
+            localStorage.setItem('other.application.data', 'keep');
+        });
+
+        await page.goto('/login');
+
+        expect(
+            await page.evaluate(() => ({
+                evidence: localStorage.getItem('evidentia.form-draft.v1:22:evidence:17'),
+                minutes: localStorage.getItem('evidentia.form-draft.v1:22:minutes:new'),
+                evidenceV1: localStorage.getItem('evidence.form-draft.v1:22:17'),
+                minutesV1: localStorage.getItem('minutes.form-draft.v1:22:17'),
+                otherUser: localStorage.getItem('evidentia.form-draft.v1:33:evidence:new'),
+                otherApplication: localStorage.getItem('other.application.data'),
+                marker: sessionStorage.getItem('evidentia.form-draft.user-id'),
+            })),
+        ).toEqual({
+            evidence: null,
+            minutes: null,
+            evidenceV1: null,
+            minutesV1: null,
+            otherUser: 'other-user',
+            otherApplication: 'keep',
+            marker: null,
+        });
+    });
+
+    test('al cerrar sesión elimina los borradores de esa cuenta sin tocar otros datos', async ({
+        page,
+    }) => {
+        await page.addInitScript(() => {
+            if (window.location.pathname === '/login') {
+                const userId = sessionStorage.getItem('evidentia.form-draft.user-id');
+                const prefixes = [
+                    `evidentia.form-draft.v1:${userId}:`,
+                    `evidence.form-draft.v1:${userId}:`,
+                    `minutes.form-draft.v1:${userId}:`,
+                ];
+                window.__logoutDraftsAtLogin = Object.keys(localStorage).filter((key) =>
+                    prefixes.some((prefix) => key.startsWith(prefix)),
+                );
+            }
+        });
+        await signIn(page, 'estudiante');
+        await page.goto('/evidence/create');
+
+        const key = await page.locator('#evidence-form').getAttribute('data-local-draft-key');
+        await page.getByLabel('Título').fill('Borrador antes de salir');
+        await expect
+            .poll(() => page.evaluate((draftKey) => localStorage.getItem(draftKey), key))
+            .not.toBeNull();
+        const minutesKey = `evidentia.form-draft.v1:${key.split(':')[1]}:minutes:new`;
+        await page.evaluate(() => {
+            localStorage.setItem('evidentia.form-draft.v1:999:minutes:new', 'other-user');
+            localStorage.setItem('other.application.data', 'keep');
+        });
+        await page.evaluate((draftKey) => localStorage.setItem(draftKey, 'minutes'), minutesKey);
+
+        const userMenu = page.getByRole('button', { name: /Menú de/ });
+
+        if (await userMenu.isVisible()) {
+            await userMenu.click();
+        } else {
+            await page.getByRole('button', { name: 'Abrir menú' }).click();
+        }
+
+        await page.locator('form[action$="/logout"] button[type="submit"]:visible').click();
+        await expect(page).toHaveURL(/\/login$/);
+        await expect
+            .poll(() => page.evaluate(() => window.__logoutDraftsAtLogin))
+            .toEqual([]);
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    (draftKeys) => draftKeys.map((draftKey) => localStorage.getItem(draftKey)),
+                    [key, minutesKey],
+                ),
+            )
+            .toEqual([null, null]);
+        expect(
+            await page.evaluate(() => ({
+                otherUser: localStorage.getItem('evidentia.form-draft.v1:999:minutes:new'),
+                otherApplication: localStorage.getItem('other.application.data'),
+            })),
+        ).toEqual({ otherUser: 'other-user', otherApplication: 'keep' });
+
+        await page.getByLabel('Correo electrónico').fill('estudiante@e2e.test');
+        await page.getByLabel('Contraseña', { exact: true }).fill(PASSWORD);
+        await page.getByRole('button', { name: 'Entrar' }).click();
+        await expect(page).toHaveURL(/\/$/);
+        await page.goto('/evidence/create');
+        await expect(
+            page.getByRole('alertdialog', { name: 'Hay un borrador guardado' }),
+        ).toHaveCount(0);
+        await expect
+            .poll(() => page.evaluate((draftKey) => localStorage.getItem(draftKey), key))
+            .toBeNull();
+    });
+
     test('enseña el lema, las cifras y el formulario, accesible en claro y oscuro', async ({
         page,
         ui,

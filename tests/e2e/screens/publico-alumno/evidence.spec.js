@@ -85,6 +85,292 @@ test.describe('Evidencias de la estudiante', () => {
         await audit(page, ui);
     });
 
+    test('no crea un borrador al salir sin cambios reales', async ({ page }) => {
+        await signIn(page, 'estudiante');
+        await page.goto('/evidence/create');
+
+        const key = await page.locator('#evidence-form').getAttribute('data-local-draft-key');
+        const title = page.getByLabel('Título');
+
+        await title.fill('Cambio temporal');
+        await title.fill('');
+        await expect
+            .poll(() => page.evaluate((draftKey) => localStorage.getItem(draftKey), key))
+            .toBeNull();
+
+        await page.goto('/evidence/list');
+        await expect
+            .poll(() => page.evaluate((draftKey) => localStorage.getItem(draftKey), key))
+            .toBeNull();
+        await expect(page.getByText('Hay un borrador guardado', { exact: true })).toHaveCount(0);
+    });
+
+    test('recupera los datos después de un error de validación', async ({ page }) => {
+        await signIn(page, 'estudiante');
+        await page.goto('/evidence/create');
+
+        await page.getByLabel('Título').fill('Evidencia con error');
+        await page.getByLabel('Horas').fill('1');
+        await page.getByLabel('Minutos').fill('0');
+        await choose(page.getByRole('combobox', { name: 'Comité', exact: true }), 'Logística');
+        await page.getByLabel('Descripción').fill('corto');
+        await page.getByRole('button', { name: 'Guardar borrador' }).click();
+
+        const prompt = page.getByRole('alertdialog', { name: 'Hay un borrador guardado' });
+
+        await expect(prompt).toBeVisible();
+        await expect(prompt).toContainText('Los adjuntos no se conservan.');
+        await page.getByRole('button', { name: 'Recuperar' }).click();
+        await expect(page.getByLabel('Título')).toHaveValue('Evidencia con error');
+        await expect(page.getByLabel('Descripción')).toHaveValue('corto');
+    });
+
+    test('el aviso de borrador recibe el foco y limita la navegación por teclado', async ({
+        page,
+    }) => {
+        await signIn(page, 'estudiante');
+        await page.goto('/evidence/create');
+        const form = page.locator('#evidence-form');
+        const key = await form.getAttribute('data-local-draft-key');
+
+        await page.getByLabel('Título').fill('Evidencia accesible');
+        await expect
+            .poll(() => page.evaluate((draftKey) => localStorage.getItem(draftKey), key))
+            .not.toBeNull();
+        await page.reload();
+
+        const prompt = page.getByRole('alertdialog', { name: 'Hay un borrador guardado' });
+        const recover = prompt.getByRole('button', { name: 'Recuperar' });
+        const discard = prompt.getByRole('button', { name: 'Descartar' });
+
+        await expect(prompt).toBeVisible();
+        await expect(prompt).toHaveAttribute('aria-live', 'assertive');
+        await expect(recover).toBeFocused();
+        await expect(form.locator('[inert]')).toBeVisible();
+        await page.keyboard.press('Tab');
+        await expect(discard).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(recover).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(prompt).toBeHidden();
+        await expect(page.getByLabel('Título')).toBeFocused();
+    });
+
+    test('descarta borradores que superaron los tres días', async ({ page }) => {
+        await signIn(page, 'estudiante');
+        await page.goto('/evidence/create');
+
+        const form = page.locator('#evidence-form');
+        const key = await form.getAttribute('data-local-draft-key');
+
+        await page.getByLabel('Título').fill('Borrador caducado');
+        await expect
+            .poll(() => page.evaluate((draftKey) => localStorage.getItem(draftKey), key))
+            .not.toBeNull();
+        await page.goto('/evidence/list');
+        await page.evaluate((draftKey) => {
+            const draft = JSON.parse(localStorage.getItem(draftKey));
+            draft.savedAt = Date.now() - 4 * 24 * 60 * 60 * 1000;
+            draft.expiresAt = Date.now() - 1;
+            localStorage.setItem(draftKey, JSON.stringify(draft));
+        }, key);
+
+        await page.goto('/evidence/create');
+        await expect(page.getByRole('alertdialog')).toHaveCount(0);
+        await expect
+            .poll(() => page.evaluate((draftKey) => localStorage.getItem(draftKey), key))
+            .toBeNull();
+    });
+
+    test('recupera un borrador local de una evidencia nueva tras recargar', async ({ page }) => {
+        await signIn(page, 'estudiante');
+        await page.goto('/evidence/create');
+
+        const form = page.locator('#evidence-form');
+        const key = await form.getAttribute('data-local-draft-key');
+        const posts = [];
+
+        page.on('request', (request) => {
+            if (request.method() === 'POST') {
+                posts.push(request.url());
+            }
+        });
+
+        await page.getByLabel('Título').fill('Memoria de las jornadas');
+        const description = 'Texto largo que se conserva localmente.';
+        await page.getByLabel('Descripción').fill(description);
+        await expect
+            .poll(() => page.evaluate((draftKey) => localStorage.getItem(draftKey), key))
+            .not.toBeNull();
+        expect(posts).toEqual([]);
+
+        await page.reload();
+        await expect(page.getByText('Hay un borrador guardado', { exact: true })).toBeVisible();
+        await page.getByRole('button', { name: 'Recuperar' }).click();
+        await expect(page.getByLabel('Título')).toHaveValue('Memoria de las jornadas');
+        await expect(page.getByLabel('Descripción')).toHaveValue(description);
+        await expect(page.locator('#field-description-count')).toHaveText(
+            `${description.length} de 20000 caracteres`,
+        );
+    });
+
+    test('guarda el último cambio al recargar antes del debounce del borrador', async ({
+        page,
+    }) => {
+        await signIn(page, 'estudiante');
+        await page.goto('/evidence/create');
+
+        const description = 'Último cambio antes de recargar inmediatamente.';
+        const posts = [];
+
+        page.on('request', (request) => {
+            if (request.method() === 'POST') {
+                posts.push(request.url());
+            }
+        });
+
+        await page.getByLabel('Descripción').fill(description);
+        await page.reload();
+        await expect(page.getByText('Hay un borrador guardado', { exact: true })).toBeVisible();
+        await page.getByRole('button', { name: 'Recuperar' }).click();
+        await expect(page.getByLabel('Descripción')).toHaveValue(description);
+        await expect(page.locator('#field-description-count')).toHaveText(
+            `${description.length} de 20000 caracteres`,
+        );
+        expect(posts).toEqual([]);
+    });
+
+    test('descarta el borrador local y aísla la edición de una evidencia', async ({ page }) => {
+        await signIn(page, 'estudiante');
+        await page.goto('/evidence/create');
+
+        const newForm = page.locator('#evidence-form');
+        const newKey = await newForm.getAttribute('data-local-draft-key');
+
+        await page.getByLabel('Título').fill('Borrador sin recuperar');
+        await expect
+            .poll(() => page.evaluate((draftKey) => localStorage.getItem(draftKey), newKey))
+            .not.toBeNull();
+        await page.reload();
+        await page.getByRole('button', { name: 'Descartar' }).click();
+        await expect
+            .poll(() => page.evaluate((draftKey) => localStorage.getItem(draftKey), newKey))
+            .toBeNull();
+
+        await page.goto('/evidence/list');
+        const href = await page
+            .getByRole('table', { name: 'Mis evidencias' })
+            .getByRole('link', { name: 'Borrador de la memoria', exact: true })
+            .getAttribute('href');
+        const id = href.match(/(\d+)$/)?.[1];
+
+        await page.goto(`/evidence/edit/${id}`);
+        const editForm = page.locator('#evidence-form');
+        const editKey = await editForm.getAttribute('data-local-draft-key');
+
+        expect(editKey).not.toBe(newKey);
+        await expect(page.getByText('Hay un borrador guardado', { exact: true })).toBeHidden();
+        await page.getByLabel('Descripción').fill('Texto local de la edición.');
+        await expect
+            .poll(() => page.evaluate((draftKey) => localStorage.getItem(draftKey), editKey))
+            .not.toBeNull();
+        await expect
+            .poll(() => page.evaluate((draftKey) => localStorage.getItem(draftKey), newKey))
+            .toBeNull();
+
+        await page.reload();
+        await page.getByRole('button', { name: 'Recuperar' }).click();
+        await expect(page.getByLabel('Descripción')).toHaveValue('Texto local de la edición.');
+
+        await page.context().clearCookies();
+        await signIn(page, 'companero');
+        await page.goto('/evidence/create');
+        const otherUserKey = await page
+            .locator('#evidence-form')
+            .getAttribute('data-local-draft-key');
+
+        expect(otherUserKey).not.toBe(newKey);
+        expect(otherUserKey).not.toBe(editKey);
+        await expect(page.getByText('Hay un borrador guardado', { exact: true })).toBeHidden();
+        await expect
+            .poll(() => page.evaluate((draftKey) => localStorage.getItem(draftKey), editKey))
+            .not.toBeNull();
+    });
+
+    test('no ofrece recuperar un borrador si la evidencia original cambió después', async ({
+        page,
+    }) => {
+        await signIn(page, 'estudiante');
+        await page.goto('/evidence/list');
+
+        const href = await page
+            .getByRole('table', { name: 'Mis evidencias' })
+            .getByRole('link', { name: 'Borrador de la memoria', exact: true })
+            .getAttribute('href');
+        const id = href.match(/(\d+)$/)?.[1];
+        await page.goto(`/evidence/edit/${id}`);
+
+        const form = page.locator('#evidence-form');
+        const key = await form.getAttribute('data-local-draft-key');
+        const originalDescription = await page.getByLabel('Descripción').inputValue();
+        const originalVersion = await form.getAttribute('data-local-draft-version');
+
+        await page.getByLabel('Descripción').fill('Borrador local para conflicto.');
+        await expect
+            .poll(() => page.evaluate((draftKey) => localStorage.getItem(draftKey), key))
+            .not.toBeNull();
+
+        const secondContext = await page.context().browser().newContext();
+        let restoreEvidence = null;
+        let evidenceChanged = false;
+
+        try {
+            const secondPage = await secondContext.newPage();
+            await signIn(secondPage, 'estudiante');
+            await secondPage.goto(`/evidence/edit/${id}`);
+
+            const secondForm = secondPage.locator('#evidence-form');
+            const action = await secondForm.getAttribute('action');
+            const entries = await secondForm.evaluate((element) =>
+                Array.from(new FormData(element).entries())
+                    .filter(([, value]) => typeof value === 'string')
+                    .map(([name, value]) => [name, value]),
+            );
+            const postDescription = (description) => {
+                const data = new URLSearchParams(entries);
+                data.set('description', description);
+
+                return secondPage.request.post(action, {
+                    data: data.toString(),
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    maxRedirects: 0,
+                });
+            };
+            restoreEvidence = () => postDescription(originalDescription);
+
+            await page.waitForTimeout(1100);
+            const updateResponse = await postDescription('Evidencia modificada en otra sesión.');
+            expect(updateResponse.status()).toBe(302);
+            evidenceChanged = true;
+
+            await page.reload();
+            await expect(page.getByRole('alertdialog')).toHaveCount(0);
+            await expect
+                .poll(() => page.evaluate((draftKey) => localStorage.getItem(draftKey), key))
+                .toBeNull();
+            await expect(form).not.toHaveAttribute('data-local-draft-version', originalVersion);
+
+            const restoreResponse = await restoreEvidence();
+            expect(restoreResponse.status()).toBe(302);
+            evidenceChanged = false;
+        } finally {
+            if (evidenceChanged && restoreEvidence) {
+                await restoreEvidence();
+            }
+            await secondContext.close();
+        }
+    });
+
     test('duplica una evidencia propia como borrador independiente', async ({
         page,
         ui,
@@ -92,10 +378,8 @@ test.describe('Evidencias de la estudiante', () => {
         const copyTitle = `Copia del photocall ${testInfo.project.name} ${Date.now()}`;
 
         await signIn(page, 'estudiante');
-        await page.goto('/evidence/list');
-        await page
-            .getByRole('link', { name: 'Duplicar Montaje del photocall', exact: true })
-            .click();
+        await openFromList(page, 'Montaje del photocall');
+        await page.getByRole('link', { name: 'Duplicar', exact: true }).click();
 
         await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nueva evidencia');
         await expect(page.getByLabel('Título')).toHaveValue('Montaje del photocall');
@@ -151,6 +435,7 @@ test.describe('Una evidencia de principio a fin', () => {
         await page.getByLabel('Título').fill(title);
         await page.getByLabel('Horas').fill('1');
         await page.getByLabel('Minutos').fill('30');
+        const draftKey = await page.locator('#evidence-form').getAttribute('data-local-draft-key');
         await choose(page.getByRole('combobox', { name: 'Comité', exact: true }), 'Logística');
         await page.getByLabel('Descripción').fill('Preguntas y tiempos para las tres ponentes.');
         await page.getByLabel('Arrastra aquí las pruebas o pulsa para elegirlas').setInputFiles({
@@ -159,10 +444,22 @@ test.describe('Una evidencia de principio a fin', () => {
             buffer: Buffer.from('%PDF-1.4 guion'),
         });
         await expect(page.getByText('Subido', { exact: true })).toBeVisible();
+        await expect
+            .poll(() => page.evaluate((key) => localStorage.getItem(key), draftKey))
+            .not.toBeNull();
+        const savedDraft = await page.evaluate(
+            (key) => JSON.parse(localStorage.getItem(key)),
+            draftKey,
+        );
+        expect(savedDraft.fields).not.toHaveProperty('files[]');
+        expect(JSON.stringify(savedDraft)).not.toContain('guion.pdf');
         await page.getByRole('button', { name: 'Guardar borrador' }).click();
 
         await expect(page).toHaveURL(/\/evidence\/list$/);
         await expect(page.getByText('Evidencia creada con éxito.').first()).toBeVisible();
+        await expect
+            .poll(() => page.evaluate((key) => localStorage.getItem(key), draftKey))
+            .toBeNull();
 
         await openFromList(page, title);
         await expect(page.getByRole('list', { name: 'Pruebas de la evidencia' })).toContainText(

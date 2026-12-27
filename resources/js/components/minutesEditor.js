@@ -63,6 +63,7 @@ export default function minutesEditor() {
     let root = null;
     let form = null;
     let onSubmit = null;
+    let onDraftRestore = null;
 
     return {
         points: [],
@@ -82,12 +83,21 @@ export default function minutesEditor() {
                 // sees the submit already cancelled and does not mark the form busy
                 onSubmit = (event) => this.validate(event);
                 form.addEventListener('submit', onSubmit, true);
+                onDraftRestore = (event) => {
+                    if (Array.isArray(event.detail?.points)) {
+                        this.points = event.detail.points.map(makePoint);
+                    }
+                };
+                form.addEventListener('local-draft:restore', onDraftRestore);
             }
         },
 
         destroy() {
             if (form && onSubmit) {
                 form.removeEventListener('submit', onSubmit, true);
+            }
+            if (form && onDraftRestore) {
+                form.removeEventListener('local-draft:restore', onDraftRestore);
             }
         },
 
@@ -111,6 +121,7 @@ export default function minutesEditor() {
 
         addPoint() {
             this.points.push(makePoint());
+            this.notifyDraftChange();
 
             const i = this.points.length - 1;
 
@@ -141,6 +152,7 @@ export default function minutesEditor() {
             }
 
             this.points.splice(i, 1);
+            this.notifyDraftChange();
             this.announce(`Punto ${i + 1} quitado, quedan ${this.points.length}`);
             this.focusLater(() => {
                 if (!this.focusAction('remove', i)) {
@@ -189,6 +201,7 @@ export default function minutesEditor() {
             const [point] = this.points.splice(i, 1);
 
             this.points.splice(to, 0, point);
+            this.notifyDraftChange();
             this.announce(`Punto ${i + 1} movido a la posición ${to + 1}`);
             this.focusLater(() => {
                 // The block moved in the DOM and lost the focus: back to the same button, or its opposite at an end
@@ -208,6 +221,7 @@ export default function minutesEditor() {
             }
 
             point.agreements.push(makeAgreement());
+            this.notifyDraftChange();
 
             const j = point.agreements.length - 1;
 
@@ -223,6 +237,7 @@ export default function minutesEditor() {
             }
 
             point.agreements.splice(j, 1);
+            this.notifyDraftChange();
             this.announce(`Acuerdo ${j + 1} del punto ${i + 1} quitado`);
             this.focusLater(() => {
                 const next = this.pointNode(i)?.querySelectorAll(
@@ -332,6 +347,10 @@ export default function minutesEditor() {
         /** A repeated text changes too (freshText), so the status region reads it again. */
         announce(text) {
             this.announcement = freshText(this.announcement, text);
+        },
+
+        notifyDraftChange() {
+            form?.dispatchEvent(new Event('local-draft:change'));
         },
 
         /** Moves the focus once the DOM reflects the change and the shown elements are visible. */
