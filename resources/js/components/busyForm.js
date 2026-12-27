@@ -114,6 +114,7 @@ export default function busyForm() {
         timer: null,
         onPageShow: null,
         onPageHide: null,
+        onLogout: null,
         draftKey: null,
         draftTimer: null,
         draftAvailable: false,
@@ -143,6 +144,13 @@ export default function busyForm() {
             this.draftKey = this.$root.dataset.localDraftKey ?? null;
 
             if (this.draftKey) {
+                this.onLogout = () => {
+                    clearTimeout(this.draftTimer);
+                    this.draftTimer = null;
+                    this.draftReady = false;
+                };
+                window.addEventListener('evidentia:form-drafts:logout', this.onLogout);
+
                 this.recordUpdatedAt = this.$root.dataset.localDraftVersion || null;
                 try {
                     this.draftContext = JSON.parse(this.$root.dataset.localDraftContext || '{}');
@@ -517,6 +525,10 @@ export default function busyForm() {
             clearTimeout(this.draftTimer);
             window.removeEventListener('pageshow', this.onPageShow);
             window.removeEventListener('pagehide', this.onPageHide);
+
+            if (this.onLogout) {
+                window.removeEventListener('evidentia:form-drafts:logout', this.onLogout);
+            }
 
             if (this.onDraftChange) {
                 this.$root.removeEventListener('input', this.onDraftChange);

@@ -78,6 +78,7 @@ export default function notices() {
                         });
                     }
 
+                    window.dispatchEvent(new Event('evidentia:form-drafts:logout'));
                     this.clearFormDrafts(userId);
                 }
             };
