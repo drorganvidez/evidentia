@@ -378,10 +378,8 @@ test.describe('Evidencias de la estudiante', () => {
         const copyTitle = `Copia del photocall ${testInfo.project.name} ${Date.now()}`;
 
         await signIn(page, 'estudiante');
-        await page.goto('/evidence/list');
-        await page
-            .getByRole('link', { name: 'Duplicar Montaje del photocall', exact: true })
-            .click();
+        await openFromList(page, 'Montaje del photocall');
+        await page.getByRole('link', { name: 'Duplicar', exact: true }).click();
 
         await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nueva evidencia');
         await expect(page.getByLabel('Título')).toHaveValue('Montaje del photocall');
